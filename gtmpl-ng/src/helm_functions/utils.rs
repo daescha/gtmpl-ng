@@ -178,6 +178,18 @@ mod tests {
     /// list of port numbers, which is most of what a chart passes it. Expectations
     /// from `gopkg.in/yaml.v3`, which is what Helm marshals with.
     #[test]
+    fn to_yaml_sorts_map_keys() {
+        let map: HashMap<String, Value> = ('a'..='p')
+            .map(|c| (c.to_string(), Value::from(1u64)))
+            .collect();
+        let expected: Vec<String> = ('a'..='p').map(|c| format!("{c}: 1")).collect();
+        assert_eq!(
+            to_yaml(&[Value::Map(map)]).unwrap().to_string(),
+            expected.join("\n")
+        );
+    }
+
+    #[test]
     fn to_yaml_writes_integers() {
         for (value, expected) in [
             (Value::from(vec![1u64, 2, 3]), "- 1\n- 2\n- 3"),

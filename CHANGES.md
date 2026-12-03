@@ -24,6 +24,7 @@ All three crates in this repository share one version and are released together.
 
 ### Fixed
 
+- `toYaml` writes map keys in sorted order, as Go does.
 - **`toYaml` drops the trailing newline**, as Helm's does, so `toYaml . | nindent 2`
   no longer leaves an empty indented line.
 - **`toJson` and `toPrettyJson` escape `<`, `>` and `&`** inside strings, as Go's encoder does.

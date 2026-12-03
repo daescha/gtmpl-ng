@@ -22,19 +22,15 @@ pub fn gtmpl_value_to_serde_yaml_value(value: &Value) -> anyhow::Result<serde_ya
             }
             serde_yaml_neo::Value::Sequence(array)
         }
-        Value::Object(o) => {
+        Value::Object(m) | Value::Map(m) => {
+            let mut entries: Vec<_> = m.iter().collect();
+            entries.sort_by_key(|(k, _)| *k);
             let mut object = serde_yaml_neo::Mapping::new();
-            for (k, v) in o {
-                let key = serde_yaml_neo::Value::String(k.clone());
-                object.insert(key, gtmpl_value_to_serde_yaml_value(v)?);
-            }
-            serde_yaml_neo::Value::Mapping(object)
-        }
-        Value::Map(m) => {
-            let mut object = serde_yaml_neo::Mapping::new();
-            for (k, v) in m {
-                let key = serde_yaml_neo::Value::String(k.clone());
-                object.insert(key, gtmpl_value_to_serde_yaml_value(v)?);
+            for (k, v) in entries {
+                object.insert(
+                    serde_yaml_neo::Value::String(k.clone()),
+                    gtmpl_value_to_serde_yaml_value(v)?,
+                );
             }
             serde_yaml_neo::Value::Mapping(object)
         }
