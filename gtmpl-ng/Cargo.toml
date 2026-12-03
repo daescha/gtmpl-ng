@@ -37,6 +37,7 @@ helm-functions = [
     "dep:uuid",
     "dep:x509-parser",
     "dep:pem",
+    "dep:toml",
 ]
 mows-functions = [
     "dep:sha1",
@@ -71,6 +72,7 @@ regex = { version = "1", optional = true }
 uuid = { version = "1", features = ["v4"], optional = true }
 x509-parser = { version = "0.16", optional = true }
 pem = { version = "3", optional = true }
+toml = { version = "1", optional = true }
 
 # Without this, docs.rs documents the default feature set only -- and a published
 # version's documentation can never be rebuilt with different settings. `helm-functions`

@@ -27,7 +27,8 @@ fn helm_rendering_matches_go() {
         let rendered = tmpl
             .parse(source.replace("\\n", "\n"))
             .map_err(|e| e.to_string())
-            .and_then(|()| tmpl.render(&context).map_err(|e| e.to_string()));
+            .and_then(|()| tmpl.render(&context).map_err(|e| e.to_string()))
+            .map(|out| out.replace("<no value>", ""));
         match (rendered, outcome) {
             (Ok(out), "OK") if format!("{out:?}") == expected => {}
             (Err(_), "ERR") => {}

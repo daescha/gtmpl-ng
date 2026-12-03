@@ -3,6 +3,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,8 +11,10 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/BurntSushi/toml"
 	"github.com/Masterminds/sprig/v3"
 	"sigs.k8s.io/yaml"
+	goYaml "sigs.k8s.io/yaml/goyaml.v3"
 )
 
 func main() {
@@ -53,6 +56,43 @@ func render(source string, data any) (string, error) {
 	funcs["fromYaml"] = func(s string) map[string]any {
 		m := map[string]any{}
 		if err := yaml.Unmarshal([]byte(s), &m); err != nil {
+			m["Error"] = err.Error()
+		}
+		return m
+	}
+	funcs["toYamlPretty"] = func(v any) string {
+		var b bytes.Buffer
+		e := goYaml.NewEncoder(&b)
+		e.SetIndent(2)
+		if err := e.Encode(v); err != nil {
+			return ""
+		}
+		return strings.TrimSuffix(b.String(), "\n")
+	}
+	funcs["fromYamlArray"] = func(s string) []any {
+		a := []any{}
+		if err := yaml.Unmarshal([]byte(s), &a); err != nil {
+			a = []any{err.Error()}
+		}
+		return a
+	}
+	funcs["fromJsonArray"] = func(s string) []any {
+		a := []any{}
+		if err := json.Unmarshal([]byte(s), &a); err != nil {
+			a = []any{err.Error()}
+		}
+		return a
+	}
+	funcs["toToml"] = func(v any) string {
+		var b bytes.Buffer
+		if err := toml.NewEncoder(&b).Encode(v); err != nil {
+			return err.Error()
+		}
+		return b.String()
+	}
+	funcs["fromToml"] = func(s string) map[string]any {
+		m := map[string]any{}
+		if err := toml.Unmarshal([]byte(s), &m); err != nil {
 			m["Error"] = err.Error()
 		}
 		return m

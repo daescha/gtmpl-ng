@@ -18,6 +18,7 @@ pub mod paths;
 pub mod regex;
 pub mod semver;
 pub mod string;
+pub mod toml;
 pub mod types;
 pub mod utils;
 
@@ -147,7 +148,7 @@ pub static HELM_FUNCTIONS: &[(&str, Func)] = &[
     ("toRawJson", utils::to_raw_json as Func),
     ("mustToRawJson", utils::to_raw_json as Func),
     ("mustToPrettyJson", utils::to_pretty_json as Func),
-    ("mustFromJson", utils::from_json as Func),
+    ("mustFromJson", utils::must_from_json as Func),
     ("toPrettyJson", utils::to_pretty_json as Func),
     ("fromYaml", utils::from_yaml as Func),
     ("fromJson", utils::from_json as Func),
@@ -275,6 +276,11 @@ pub static HELM_FUNCTIONS: &[(&str, Func)] = &[
     ("regexQuoteMeta", regex::regex_quote_meta as Func),
     ("semver", semver::semver as Func),
     ("semverCompare", semver::semver_compare as Func),
+    ("fromYamlArray", utils::from_yaml_array as Func),
+    ("fromJsonArray", utils::from_json_array as Func),
+    ("toYamlPretty", utils::to_yaml_pretty as Func),
+    ("toToml", toml::to_toml as Func),
+    ("fromToml", toml::from_toml as Func),
     ("mustRegexFind", regex::must_regex_find as Func),
     ("regexReplaceAll", regex::regex_replace_all as Func),
     ("mustRegexReplaceAll", regex::must_regex_replace_all as Func),

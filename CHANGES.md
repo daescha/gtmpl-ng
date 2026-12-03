@@ -18,10 +18,15 @@ All three crates in this repository share one version and are released together.
 - `semverCompare` and `semver`, ported from Masterminds semver v3.3.0: ranges, `x` wildcards, `~`, `^`, `||`
   and the prerelease rules. `semver` returns a map of `Major`, `Minor`, `Patch`, `Prerelease`, `Metadata` and `Original`.
 
+- `toToml` and `fromToml`, with the layout of the BurntSushi encoder Helm uses; `fromYamlArray`, `fromJsonArray`
+  and `toYamlPretty`.
+
 ### Changed
 
 - A float literal such as `2.0` or `1e6` stays a float, as in Go: `typeOf 2.0` is `float64`, `{{ 1e6 }}`
   renders `1e+06` and `range 3.0` is an error.
+- `fromYaml`, `fromJson` and `fromToml` return a map holding `Error` on bad input, as Helm does, and decode
+  objects to maps, so a missing key renders empty. `mustFromJson` still fails on bad input.
 - **`typeOf`, `kindOf`, `typeIs` and `kindIs` use Go's type names**, as Helm does: `int`,
   `float64`, `string`, `[]interface {}`, `map[string]interface {}` and the `reflect.Kind`
   names `slice`, `map` and `invalid`. Templates that compared against `number` or `array`

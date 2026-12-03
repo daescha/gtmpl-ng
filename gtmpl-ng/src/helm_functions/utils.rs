@@ -22,45 +22,118 @@ pub fn list(args: &[Value]) -> Result<Value, FuncError> {
     Ok(Value::Array(args.to_vec()))
 }
 
-pub fn from_yaml(args: &[Value]) -> Result<Value, FuncError> {
-    let value = &args.first().ok_or(FuncError::ExactlyXArgs(
-        "This function requires exactly 1 argument.".to_string(),
-        1,
-    ))?;
-    let value = value.to_string();
-    let value: serde_yaml_neo::Value =
-        serde_yaml_neo::from_str(&value).map_err(|e| FuncError::Generic(e.to_string()))?;
-    let value = serde_yaml_value_to_gtmpl_value(value);
-    Ok(Value::from(value))
+fn decoded(args: &[Value], yaml: bool) -> Result<Result<Value, String>, FuncError> {
+    let text = args
+        .first()
+        .ok_or_else(|| {
+            FuncError::ExactlyXArgs("This function requires exactly 1 argument.".to_owned(), 1)
+        })?
+        .to_string();
+    Ok(if yaml {
+        serde_yaml_neo::from_str(&text)
+            .map(serde_yaml_value_to_gtmpl_value)
+            .map_err(|e| e.to_string())
+    } else {
+        serde_json::from_str(&text)
+            .map(serde_json_value_to_gtmpl_value)
+            .map_err(|e| e.to_string())
+    })
 }
 
-pub fn to_yaml(args: &[Value]) -> Result<Value, FuncError> {
+// Helm's decoders put a failure in the result, so charts can test `.Error` without aborting the render.
+fn into_map(decoded: Result<Value, String>, null: Value) -> Value {
+    match decoded {
+        Ok(v @ (Value::Map(_) | Value::Object(_))) => v,
+        Ok(Value::Nil) => null,
+        Ok(_) => into_map(
+            Err("cannot unmarshal a non-mapping into a map".to_owned()),
+            null,
+        ),
+        Err(e) => Value::Map(HashMap::from([("Error".to_owned(), Value::String(e))])),
+    }
+}
+
+fn into_array(decoded: Result<Value, String>, null: Value) -> Value {
+    match decoded {
+        Ok(v @ Value::Array(_)) => v,
+        Ok(Value::Nil) => null,
+        Ok(_) => into_array(
+            Err("cannot unmarshal a non-sequence into an array".to_owned()),
+            null,
+        ),
+        Err(e) => Value::Array(vec![Value::String(e)]),
+    }
+}
+
+pub fn from_yaml(args: &[Value]) -> Result<Value, FuncError> {
+    Ok(into_map(decoded(args, true)?, Value::Map(HashMap::new())))
+}
+
+pub fn from_yaml_array(args: &[Value]) -> Result<Value, FuncError> {
+    Ok(into_array(decoded(args, true)?, Value::Array(Vec::new())))
+}
+
+pub fn from_json_array(args: &[Value]) -> Result<Value, FuncError> {
+    Ok(into_array(decoded(args, false)?, Value::Nil))
+}
+
+fn yaml(args: &[Value], indent: usize) -> Result<Value, FuncError> {
     let value = &args.first().ok_or(FuncError::ExactlyXArgs(
         "This function requires exactly 1 argument.".to_string(),
         1,
     ))?;
-
-    let yaml = serde_yaml_neo::to_string(
-        &gtmpl_value_to_serde_yaml_value(value)
-            .map_err(|e| FuncError::Generic(format!("Error converting to yaml: {}", e)))?,
-    )
+    let value = gtmpl_value_to_serde_yaml_value(value)
+        .map_err(|e| FuncError::Generic(format!("Error converting to yaml: {}", e)))?;
+    let yaml = if indent == 0 {
+        serde_yaml_neo::to_string(&value)
+    } else {
+        serde_yaml_neo::to_string_with_indent(&value, indent)
+    }
     .map_err(|e| FuncError::Generic(e.to_string()))?;
-
     Ok(Value::String(
         yaml.strip_suffix('\n').unwrap_or(&yaml).to_owned(),
     ))
 }
 
+pub fn to_yaml(args: &[Value]) -> Result<Value, FuncError> {
+    yaml(args, 0)
+}
+
+// libyaml writes a sequence under a mapping key at the key's column; Go's yaml.v3 indents it one level.
+pub fn to_yaml_pretty(args: &[Value]) -> Result<Value, FuncError> {
+    let text = yaml(args, 2)?.to_string();
+    let lines: Vec<&str> = text.lines().collect();
+    let mut blocks: Vec<usize> = Vec::new();
+    let mut out = Vec::with_capacity(lines.len());
+    for (i, line) in lines.iter().enumerate() {
+        let body = line.trim_start_matches(' ');
+        let col = line.len() - body.len();
+        while blocks
+            .last()
+            .is_some_and(|&k| col < k || col == k && !body.starts_with("- "))
+        {
+            blocks.pop();
+        }
+        out.push(format!("{}{line}", "  ".repeat(blocks.len())));
+        let key = body.trim_start_matches("- ");
+        let key_col = line.len() - key.len();
+        let next = lines.get(i + 1).copied().unwrap_or_default();
+        if key.ends_with(':')
+            && next.len() - next.trim_start_matches(' ').len() == key_col
+            && next.trim_start().starts_with("- ")
+        {
+            blocks.push(key_col);
+        }
+    }
+    Ok(Value::String(out.join("\n")))
+}
+
 pub fn from_json(args: &[Value]) -> Result<Value, FuncError> {
-    let value = &args.first().ok_or(FuncError::ExactlyXArgs(
-        "This function requires exactly 1 argument.".to_string(),
-        1,
-    ))?;
-    let value = value.to_string();
-    let value: serde_json::Value =
-        serde_json::from_str(&value).map_err(|e| FuncError::Generic(e.to_string()))?;
-    let value = serde_json_value_to_gtmpl_value(value);
-    Ok(Value::from(value))
+    Ok(into_map(decoded(args, false)?, Value::Nil))
+}
+
+pub fn must_from_json(args: &[Value]) -> Result<Value, FuncError> {
+    decoded(args, false)?.map_err(FuncError::Generic)
 }
 
 fn json(args: &[Value], pretty: bool, escape_html: bool) -> Result<Value, FuncError> {
@@ -150,10 +223,10 @@ mod tests {
         let json_str = to_json(&[dict]).unwrap();
         let parsed = from_json(&[json_str]).unwrap();
 
-        if let Value::Object(obj) = parsed {
+        if let Value::Map(obj) = parsed {
             assert_eq!(obj.get("foo").unwrap().to_string(), "bar");
         } else {
-            panic!("Expected object");
+            panic!("Expected map");
         }
     }
 
@@ -166,10 +239,10 @@ mod tests {
         let yaml_str = to_yaml(&[dict]).unwrap();
         let parsed = from_yaml(&[yaml_str]).unwrap();
 
-        if let Value::Object(obj) = parsed {
+        if let Value::Map(obj) = parsed {
             assert_eq!(obj.get("foo").unwrap().to_string(), "bar");
         } else {
-            panic!("Expected object");
+            panic!("Expected map");
         }
     }
 
@@ -222,7 +295,7 @@ mod tests {
         ] {
             let parsed = from_yaml(&[Value::from(document)]).unwrap();
             let mode = match parsed {
-                Value::Object(ref fields) => fields.get("mode").cloned().unwrap(),
+                Value::Map(ref fields) => fields.get("mode").cloned().unwrap(),
                 ref other => panic!("expected an object, got {:?}", other),
             };
             assert_eq!(mode.to_string(), expected, "fromYaml of {:?}", document);

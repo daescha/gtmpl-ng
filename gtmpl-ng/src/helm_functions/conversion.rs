@@ -115,7 +115,7 @@ pub fn serde_json_value_to_gtmpl_value(value: serde_json::Value) -> Value {
         serde_json::Value::Array(a) => {
             Value::Array(a.into_iter().map(serde_json_value_to_gtmpl_value).collect())
         }
-        serde_json::Value::Object(o) => Value::Object(
+        serde_json::Value::Object(o) => Value::Map(
             o.into_iter()
                 .map(|(k, v)| (k, serde_json_value_to_gtmpl_value(v)))
                 .collect(),
@@ -157,7 +157,7 @@ pub fn serde_yaml_value_to_gtmpl_value(value: serde_yaml_neo::Value) -> Value {
         serde_yaml_neo::Value::Sequence(a) => {
             Value::Array(a.into_iter().map(serde_yaml_value_to_gtmpl_value).collect())
         }
-        serde_yaml_neo::Value::Mapping(serde_mapping) => Value::Object({
+        serde_yaml_neo::Value::Mapping(serde_mapping) => Value::Map({
             let mut gtmpl_object: HashMap<String, Value> = HashMap::new();
             for (key, value) in serde_mapping {
                 gtmpl_object.insert(
