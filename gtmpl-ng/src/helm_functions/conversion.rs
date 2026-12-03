@@ -15,6 +15,7 @@ pub fn gtmpl_value_to_serde_yaml_value(value: &Value) -> anyhow::Result<serde_ya
             NumberKind::Float(f) => f.into(),
         }),
         Value::String(s) => serde_yaml_neo::Value::String(s.clone()),
+        Value::Time(t) => serde_yaml_neo::Value::String(t.format(gtmpl_value_ng::RFC3339_NANO)),
         Value::Array(a) => {
             let mut array = Vec::new();
             for v in a {
@@ -53,6 +54,7 @@ pub fn gtmpl_value_to_serde_json_value(value: &Value) -> anyhow::Result<serde_js
                 .ok_or_else(|| anyhow::anyhow!("Cannot convert {} to JSON", f))?,
         }),
         Value::String(s) => serde_json::Value::String(s.clone()),
+        Value::Time(t) => serde_json::Value::String(t.format(gtmpl_value_ng::RFC3339_NANO)),
         Value::Array(a) => {
             let mut array = Vec::new();
             for v in a {

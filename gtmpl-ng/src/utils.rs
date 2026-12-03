@@ -141,7 +141,7 @@ pub fn is_true(val: &Value) -> bool {
         Value::Array(ref a) => !a.is_empty(),
         Value::Object(ref o) => !o.is_empty(),
         Value::Map(ref m) => !m.is_empty(),
-        Value::Function(_) => true,
+        Value::Function(_) | Value::Time(_) => true,
         Value::NoValue | Value::Nil => false,
         Value::Number(ref n) => n.as_u64().map(|u| u != 0).unwrap_or_else(|| true),
     }

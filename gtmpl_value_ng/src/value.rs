@@ -2,6 +2,7 @@ use std::cmp::PartialEq;
 use std::collections::HashMap;
 use std::fmt;
 use thiserror::Error;
+use crate::time::Time;
 
 #[doc(inline)]
 pub use crate::number::{Number, NumberKind};
@@ -97,6 +98,8 @@ pub enum Value {
     #[cfg_attr(feature = "serde", serde(skip))]
     Function(Function),
     Number(Number),
+    #[cfg_attr(feature = "serde", serde(skip_deserializing))]
+    Time(Time),
 }
 
 impl Value {
@@ -123,6 +126,7 @@ impl fmt::Display for Value {
             Value::String(ref s) => write!(f, "{}", s),
             Value::Function(ref func) => write!(f, "{}", func),
             Value::Number(ref n) => write!(f, "{}", n),
+            Value::Time(ref t) => write!(f, "{}", t),
             Value::Array(ref a) => {
                 f.write_str("[")?;
                 for (index, item) in a.iter().enumerate() {

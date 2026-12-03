@@ -22,6 +22,10 @@ pub fn print(p: &FormatParams, verb: char, val: &Value) -> String {
         return pad_string(p, type_name(val).unwrap_or("<nil>"));
     }
     match *val {
+        Value::Time(ref t) if matches!(verb, 'v' | 's' | 'q' | 'x' | 'X') => {
+            print(p, verb, &Value::String(t.to_string()))
+        }
+        Value::Time(_) => bad_verb(p, verb, val),
         Value::Number(ref n) => match n.kind() {
             NumberKind::Unsigned(u) => integer(p, verb, i128::from(u), val),
             NumberKind::Signed(i) => integer(p, verb, i128::from(i), val),
@@ -103,6 +107,7 @@ pub fn type_name(val: &Value) -> Option<&'static str> {
         Value::Bool(_) => Some("bool"),
         Value::String(_) => Some("string"),
         Value::Function(_) => Some("func"),
+        Value::Time(_) => Some("time.Time"),
         Value::Array(_) => Some("[]interface {}"),
         Value::Map(_) | Value::Object(_) => Some("map[string]interface {}"),
         Value::Number(ref n) => Some(match n.kind() {

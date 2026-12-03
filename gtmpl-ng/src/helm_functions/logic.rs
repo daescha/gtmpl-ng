@@ -72,7 +72,7 @@ pub fn value_is_truthy(value: &Value) -> bool {
         Value::String(s) => s.is_empty(),
         Value::Object(o) => o.is_empty(),
         Value::Map(m) => m.is_empty(),
-        Value::Function(_) => false,
+        Value::Function(_) | Value::Time(_) => false,
         // `gtmpl_value_ng::Number::as_f64()` only returns `Some` for float
         // variants, so we must also check integer variants — otherwise any
         // integer value here would panic with `unwrap()` on `None`.

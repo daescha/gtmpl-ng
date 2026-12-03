@@ -43,12 +43,14 @@ mod compat;
 mod from;
 mod go_fmt;
 mod number;
+mod time;
 mod value;
 
 #[cfg(feature = "gtmpl_value_compat")]
 pub use crate::compat::FromLegacyValueError;
 pub use crate::from::*;
 pub use crate::go_fmt::{format_float, write_float, FloatFormat};
+pub use crate::time::{Time, DEFAULT_LAYOUT, RFC3339_NANO};
 pub use crate::value::*;
 
 #[cfg(test)]

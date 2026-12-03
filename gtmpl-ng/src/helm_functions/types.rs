@@ -77,6 +77,7 @@ fn go_type(value: &Value) -> &'static str {
         Value::Array(_) => "[]interface {}",
         Value::Object(_) | Value::Map(_) => "map[string]interface {}",
         Value::Function(_) => "func",
+        Value::Time(_) => "time.Time",
     }
 }
 
@@ -86,6 +87,7 @@ fn go_kind(value: &Value) -> &'static str {
         Value::Nil | Value::NoValue => "invalid",
         Value::Array(_) => "slice",
         Value::Object(_) | Value::Map(_) => "map",
+        Value::Time(_) => "struct",
         other => go_type(other),
     }
 }
