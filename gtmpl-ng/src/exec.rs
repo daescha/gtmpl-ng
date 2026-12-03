@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use crate::error::ExecError;
 use crate::limits::{self, Limits};
 use crate::node::*;
+use crate::parse::Tree;
 use crate::template::Template;
 use crate::utils::{is_absent, is_true};
 
@@ -154,6 +155,28 @@ impl<T: Write> Budget<T> {
                 limit: self.limits.total_iterations.unwrap_or(usize::MAX),
             }),
         }
+    }
+
+    /// A budget for captured output that shares this render's limits, capped at one function's output.
+    #[cfg_attr(not(feature = "helm-functions"), allow(dead_code))]
+    fn nested(&self) -> Budget<Vec<u8>> {
+        Budget {
+            writer: Vec::new(),
+            limits: self.limits,
+            bytes_left: self
+                .bytes_left
+                .min(self.limits.function_output.unwrap_or(usize::MAX)),
+            iterations_left: self.iterations_left,
+            deadline: self.deadline,
+            until_clock_read: self.until_clock_read,
+        }
+    }
+
+    /// Takes back the iterations a [`nested`](Self::nested) budget spent.
+    #[cfg_attr(not(feature = "helm-functions"), allow(dead_code))]
+    fn settle<U: Write>(&mut self, nested: &Budget<U>) {
+        self.iterations_left = nested.iterations_left;
+        self.until_clock_read = nested.until_clock_read;
     }
 
     /// Names the real cause of a failed write.
@@ -344,6 +367,8 @@ struct State<'a, 'b, 'c, T: Write> {
     node: Option<&'a Nodes>,
     vars: VecDeque<VecDeque<Variable>>,
     depth: usize,
+    /// Templates parsed by `tpl` for the render it runs, looked up before the template's own.
+    local: Option<&'a HashMap<String, Tree>>,
 }
 
 /// A Context for the template. Passed to the template exectution.
@@ -385,6 +410,7 @@ impl<'b> Template {
             node: None,
             vars,
             depth: 0,
+            local: None,
         };
 
         let root = self
@@ -553,8 +579,7 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
                 }
             }
         };
-        let tree = self.template.tree_set.get(&name);
-        if let Some(tree) = tree {
+        if let Some(tree) = self.tree(&name) {
             if let Some(ref root) = tree.root {
                 let value = if let Some(ref pipe) = template.pipe {
                     self.eval_pipeline(ctx, pipe)?
@@ -575,6 +600,7 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
                     // on the stack sit on top of the ones already there, so a fresh
                     // count per template would be no count at all.
                     depth: self.depth,
+                    local: self.local,
                 };
                 // A `{{break}}` cannot occur in a template body -- the parser
                 // refuses one outside a `{{range}}`, and a body is its own template.
@@ -666,7 +692,87 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
         if let Some(logic) = lazy {
             return self.eval_lazy_logic(ctx, logic, function, args, fin);
         }
+        // Helm's `include` and `tpl` need the template set, so their registry entries are placeholders run here.
+        #[cfg(feature = "helm-functions")]
+        {
+            use crate::helm_functions::misc;
+            match name.as_str() {
+                "include" if std::ptr::fn_addr_eq(function, misc::include as Func) => {
+                    return self.eval_render(ctx, "include", args, fin);
+                }
+                "tpl" if std::ptr::fn_addr_eq(function, misc::tpl as Func) => {
+                    return self.eval_render(ctx, "tpl", args, fin);
+                }
+                _ => {}
+            }
+        }
         self.eval_call(ctx, function, args, fin)
+    }
+
+    fn tree(&self, name: &str) -> Option<&'a Tree> {
+        self.local
+            .and_then(|local| local.get(name))
+            .or_else(|| self.template.tree_set.get(name))
+    }
+
+    /// Renders a named template (`include`) or a template text (`tpl`) into a string within this render's budget.
+    #[cfg(feature = "helm-functions")]
+    fn eval_render(
+        &mut self,
+        ctx: &Context,
+        function: &str,
+        args: &[Nodes],
+        fin: &Option<Value>,
+    ) -> Result<Value, ExecError> {
+        let mut vals = Vec::with_capacity(2);
+        for arg in args.iter().skip(1) {
+            vals.push(self.eval_arg(ctx, arg)?);
+        }
+        vals.extend(fin.clone());
+        let Ok([Value::String(text), data]) = <[Value; 2]>::try_from(vals) else {
+            return Err(gtmpl_value_ng::FuncError::Generic(format!(
+                "{function} takes a string and the data"
+            ))
+            .into());
+        };
+        self.writer.check_deadline()?;
+        let parsed;
+        let (name, local) = if function == "include" {
+            (text, self.local)
+        } else {
+            let funcs = self.template.funcs.keys().cloned().collect();
+            parsed = crate::parse::parse(self.template_name.clone(), text, funcs)
+                .map_err(|e| gtmpl_value_ng::FuncError::Generic(format!("tpl: {e}")))?;
+            (self.template_name.clone(), Some(&parsed))
+        };
+        let tree = local
+            .and_then(|l| l.get(&name))
+            .or_else(|| self.template.tree_set.get(&name));
+        let Some(root) = tree.map(|t| t.root.as_ref()) else {
+            return Err(ExecError::TemplateNotDefined(name));
+        };
+        let context = Context::from(data);
+        let mut budget = self.writer.nested();
+        let mut vars = VecDeque::new();
+        vars.push_back(VecDeque::new());
+        let mut state = State {
+            template: self.template,
+            template_name: name,
+            writer: &mut budget,
+            root: &context.dot,
+            node: None,
+            vars,
+            depth: self.depth,
+            local,
+        };
+        let walked = root.map_or(Ok(()), |root| state.walk(&context, root).map(|_| ()));
+        self.writer.settle(&budget);
+        walked?;
+        let value = Value::String(
+            String::from_utf8(budget.writer).map_err(ExecError::Utf8ConversionFailed)?,
+        );
+        check_produced_value(&value, &self.template.limits)?;
+        Ok(value)
     }
 
     fn eval_call(

@@ -83,6 +83,18 @@ pub fn htpasswd(args: &[Value]) -> Result<Value, FuncError> {
     Ok(Value::from(format!("{}:{}", username, hashed)))
 }
 
+pub fn adler32sum(args: &[Value]) -> Result<Value, FuncError> {
+    let s = args
+        .first()
+        .ok_or_else(|| FuncError::ExactlyXArgs("adler32sum".to_owned(), 1))?
+        .to_string();
+    let (a, b) = s.bytes().fold((1u32, 0u32), |(a, b), byte| {
+        let a = (a + u32::from(byte)) % 65521;
+        (a, (b + a) % 65521)
+    });
+    Ok(Value::String(((b << 16) | a).to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

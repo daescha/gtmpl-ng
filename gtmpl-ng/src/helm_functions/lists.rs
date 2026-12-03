@@ -455,6 +455,29 @@ pub fn seq(args: &[Value]) -> Result<Value, FuncError> {
     Ok(Value::Array(result))
 }
 
+pub fn chunk(args: &[Value]) -> Result<Value, FuncError> {
+    let size = crate::helm_functions::math::to_i64(
+        args.first()
+            .ok_or_else(|| FuncError::ExactlyXArgs("chunk".to_owned(), 2))?,
+    )?;
+    let Some(Value::Array(items)) = args.get(1) else {
+        return Err(FuncError::Generic(
+            "Cannot chunk a value that is not a list".to_owned(),
+        ));
+    };
+    if size < 1 {
+        return Err(FuncError::Generic(format!(
+            "chunk: size {size} is not positive"
+        )));
+    }
+    Ok(Value::Array(
+        items
+            .chunks(size as usize)
+            .map(|c| Value::Array(c.to_vec()))
+            .collect(),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

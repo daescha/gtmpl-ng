@@ -30,7 +30,14 @@ fn the_resource_bound_suite_ran() {}
 )]
 fn the_panic_suites_ran() {}
 
-/// Roughly 130 unit tests inside `src/helm_functions/`, covering the 150 functions.
+#[test]
+#[cfg_attr(
+    not(feature = "helm-functions"),
+    ignore = "needs --all-features: helm_conformance.rs renders through the helm function registry"
+)]
+fn the_helm_conformance_suite_ran() {}
+
+/// Roughly 130 unit tests inside `src/helm_functions/`, covering the 180 functions.
 #[test]
 #[cfg_attr(
     not(feature = "helm-functions"),

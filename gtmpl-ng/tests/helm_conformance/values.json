@@ -1,0 +1,4 @@
+{"Values": {"name": "web", "replicas": 3, "enabled": true, "ratio": 0.5,
+  "tags": ["b", "a", "c"], "nums": [3, 10, 2], "empty": "", "none": null,
+  "labels": {"app": "web", "tier": "front"}, "image": {"repository": "nginx", "tag": "1.27"},
+  "version": "1.24.3", "path": "/srv/app/config.yaml", "tplText": "{{ .Values.name }}-{{ .Values.replicas }}"}}

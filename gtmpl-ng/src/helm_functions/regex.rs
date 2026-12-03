@@ -186,6 +186,22 @@ pub fn must_regex_split(args: &[Value]) -> Result<Value, FuncError> {
     regex_split(args)
 }
 
+/// Go's `regexp.QuoteMeta`, which escapes fewer characters than `regex::escape`.
+pub fn regex_quote_meta(args: &[Value]) -> Result<Value, FuncError> {
+    let s = args
+        .first()
+        .ok_or_else(|| FuncError::ExactlyXArgs("regexQuoteMeta".to_owned(), 1))?
+        .to_string();
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if r"\.+*?()|[]{}^$".contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    Ok(Value::String(out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

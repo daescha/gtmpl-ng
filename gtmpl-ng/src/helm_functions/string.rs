@@ -796,6 +796,160 @@ pub fn shuffle(args: &[Value]) -> Result<Value, FuncError> {
     Ok(Value::from(result))
 }
 
+pub fn nindent(args: &[Value]) -> Result<Value, FuncError> {
+    match indent(args)? {
+        Value::String(s) => Ok(Value::String(format!("\n{s}"))),
+        other => Ok(other),
+    }
+}
+
+/// Sprig's `strslice`: a list's non-nil elements as strings, or the value itself as one.
+fn strslice(value: &Value) -> Vec<String> {
+    match value {
+        Value::Array(items) => items
+            .iter()
+            .filter(|v| !matches!(v, Value::Nil | Value::NoValue))
+            .map(ToString::to_string)
+            .collect(),
+        Value::Nil | Value::NoValue => Vec::new(),
+        other => vec![other.to_string()],
+    }
+}
+
+fn arg<'a>(
+    args: &'a [Value],
+    index: usize,
+    function: &str,
+    count: usize,
+) -> Result<&'a Value, FuncError> {
+    args.get(index)
+        .ok_or_else(|| FuncError::ExactlyXArgs(function.to_owned(), count))
+}
+
+pub fn join(args: &[Value]) -> Result<Value, FuncError> {
+    let sep = arg(args, 0, "join", 2)?.to_string();
+    Ok(Value::String(strslice(arg(args, 1, "join", 2)?).join(&sep)))
+}
+
+pub fn sort_alpha(args: &[Value]) -> Result<Value, FuncError> {
+    let mut items = strslice(arg(args, 0, "sortAlpha", 1)?);
+    items.sort();
+    Ok(Value::Array(items.into_iter().map(Value::String).collect()))
+}
+
+/// Go's `strings.SplitN`: `n < 0` splits fully, `n == 0` yields nothing, an empty separator splits per character.
+fn go_split(s: &str, sep: &str, n: i64) -> Vec<String> {
+    let n = if n < 0 { usize::MAX } else { n as usize };
+    if sep.is_empty() {
+        let chars: Vec<&str> = s
+            .char_indices()
+            .map(|(i, c)| &s[i..i + c.len_utf8()])
+            .collect();
+        let take = n.min(chars.len());
+        let mut parts: Vec<String> = chars[..take.saturating_sub(1)]
+            .iter()
+            .map(|c| c.to_string())
+            .collect();
+        if take > 0 {
+            parts.push(chars[take - 1..].concat());
+        }
+        return parts;
+    }
+    s.splitn(n, sep).map(str::to_owned).collect()
+}
+
+fn indexed(parts: Vec<String>) -> Value {
+    Value::Map(
+        parts
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| (format!("_{i}"), Value::String(p)))
+            .collect(),
+    )
+}
+
+pub fn split(args: &[Value]) -> Result<Value, FuncError> {
+    let sep = arg(args, 0, "split", 2)?.to_string();
+    Ok(indexed(go_split(
+        &arg(args, 1, "split", 2)?.to_string(),
+        &sep,
+        -1,
+    )))
+}
+
+pub fn split_list(args: &[Value]) -> Result<Value, FuncError> {
+    let sep = arg(args, 0, "splitList", 2)?.to_string();
+    let parts = go_split(&arg(args, 1, "splitList", 2)?.to_string(), &sep, -1);
+    Ok(Value::Array(parts.into_iter().map(Value::String).collect()))
+}
+
+pub fn splitn(args: &[Value]) -> Result<Value, FuncError> {
+    let sep = arg(args, 0, "splitn", 3)?.to_string();
+    let n = crate::helm_functions::math::to_i64(arg(args, 1, "splitn", 3)?)?;
+    Ok(indexed(go_split(
+        &arg(args, 2, "splitn", 3)?.to_string(),
+        &sep,
+        n,
+    )))
+}
+
+/// goutils' `WrapCustom`, byte-indexed like the Go original.
+fn wrap_custom(s: &str, width: i64, newline: &str, wrap_long_words: bool) -> String {
+    let b = s.as_bytes();
+    let newline = if newline.is_empty() { "\n" } else { newline }.as_bytes();
+    let width = width.max(1) as usize;
+    let (mut offset, mut out) = (0usize, Vec::with_capacity(b.len()));
+    while b.len() - offset > width {
+        if b[offset] == b' ' {
+            offset += 1;
+            continue;
+        }
+        if let Some(space) = b[offset..offset + width + 1]
+            .iter()
+            .rposition(|&c| c == b' ')
+        {
+            out.extend_from_slice(&b[offset..offset + space]);
+            out.extend_from_slice(newline);
+            offset += space + 1;
+        } else if wrap_long_words {
+            out.extend_from_slice(&b[offset..offset + width]);
+            out.extend_from_slice(newline);
+            offset += width;
+        } else if let Some(space) = b[offset + width..].iter().position(|&c| c == b' ') {
+            let at = offset + width + space;
+            out.extend_from_slice(&b[offset..at]);
+            out.extend_from_slice(newline);
+            offset = at + 1;
+        } else {
+            out.extend_from_slice(&b[offset..]);
+            offset = b.len();
+        }
+    }
+    out.extend_from_slice(&b[offset..]);
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+pub fn wrap(args: &[Value]) -> Result<Value, FuncError> {
+    let width = crate::helm_functions::math::to_i64(arg(args, 0, "wrap", 2)?)?;
+    Ok(Value::String(wrap_custom(
+        &arg(args, 1, "wrap", 2)?.to_string(),
+        width,
+        "",
+        false,
+    )))
+}
+
+pub fn wrap_with(args: &[Value]) -> Result<Value, FuncError> {
+    let width = crate::helm_functions::math::to_i64(arg(args, 0, "wrapWith", 3)?)?;
+    let sep = arg(args, 1, "wrapWith", 3)?.to_string();
+    Ok(Value::String(wrap_custom(
+        &arg(args, 2, "wrapWith", 3)?.to_string(),
+        width,
+        &sep,
+        true,
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

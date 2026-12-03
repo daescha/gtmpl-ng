@@ -21,7 +21,7 @@ use std::convert::TryFrom;
 // Conversion helpers — Sprig's toInt64 / toFloat64 semantics
 // ---------------------------------------------------------------------------
 
-fn to_i64(v: &Value) -> Result<i64, FuncError> {
+pub(crate) fn to_i64(v: &Value) -> Result<i64, FuncError> {
     match v {
         Value::Number(n) => {
             if let Some(i) = n.as_i64() {

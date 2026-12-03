@@ -8,6 +8,20 @@ pub fn uuidv4(_args: &[Value]) -> Result<Value, FuncError> {
 }
 
 /// Required value - fails if value is empty
+/// Placeholder for Helm's `include`, which the engine runs because it renders a named template.
+pub fn include(_args: &[Value]) -> Result<Value, FuncError> {
+    Err(FuncError::Generic(
+        "include runs only inside a template render".to_owned(),
+    ))
+}
+
+/// Placeholder for Helm's `tpl`, which the engine runs because it parses and renders a template.
+pub fn tpl(_args: &[Value]) -> Result<Value, FuncError> {
+    Err(FuncError::Generic(
+        "tpl runs only inside a template render".to_owned(),
+    ))
+}
+
 pub fn required(args: &[Value]) -> Result<Value, FuncError> {
     let message = args.first().ok_or(FuncError::ExactlyXArgs(
         "This function requires exactly 2 arguments.".to_string(),

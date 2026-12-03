@@ -4,6 +4,17 @@ All three crates in this repository share one version and are released together.
 
 ## Unreleased
 
+### Added
+
+- **Helm's `include` and `tpl`.** The engine runs them, because they render templates and
+  a function cannot reach the template set. Their output counts against the render's limits.
+- **Sprig functions charts lean on:** `nindent`, `join`, `split`, `splitList`, `splitn`,
+  `sortAlpha`, `tuple`, `all`, `any`, `chunk`, `mustChunk`, `wrap`, `wrapWith`, `trimall`,
+  `regexQuoteMeta`, `adler32sum`, `biggest`, `typeIsLike`, `toRawJson`, `mustToJson`,
+  `mustToRawJson`, `mustToPrettyJson`, `mustFromJson` and the `os*` path functions.
+- **`tests/helm_conformance.txt`**, cases rendered by Go with Sprig and Helm's functions
+  and checked against this engine, with the generator in `tests/helm_conformance/`.
+
 ### Changed
 
 - **`typeOf`, `kindOf`, `typeIs` and `kindIs` use Go's type names**, as Helm does: `int`,

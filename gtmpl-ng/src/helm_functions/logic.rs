@@ -85,6 +85,14 @@ pub fn value_is_truthy(value: &Value) -> bool {
     }
 }
 
+pub fn all(args: &[Value]) -> Result<Value, FuncError> {
+    Ok(Value::Bool(!args.iter().any(value_is_truthy)))
+}
+
+pub fn any(args: &[Value]) -> Result<Value, FuncError> {
+    Ok(Value::Bool(!args.iter().all(value_is_truthy)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
