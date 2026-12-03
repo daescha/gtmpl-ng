@@ -10,7 +10,7 @@ use crate::Func;
 /// Get all template functions (Helm + mows) as a Vec
 ///
 /// This function returns all 153 template functions:
-/// - 187 Helm-compatible functions
+/// - 203 Helm-compatible functions
 /// - 3 mows-specific functions
 pub fn all_functions() -> Vec<(&'static str, Func)> {
     let mut funcs = Vec::with_capacity(HELM_FUNCTIONS.len() + MOWS_FUNCTIONS.len());
@@ -26,6 +26,6 @@ mod tests {
     #[test]
     fn test_all_functions_count() {
         let funcs = all_functions();
-        assert_eq!(funcs.len(), 190); // 187 helm + 3 mows
+        assert_eq!(funcs.len(), 206); // 203 helm + 3 mows
     }
 }

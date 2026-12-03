@@ -21,7 +21,16 @@ All three crates in this repository share one version and are released together.
 - `toToml` and `fromToml`, with the layout of the BurntSushi encoder Helm uses; `fromYamlArray`, `fromJsonArray`
   and `toYamlPretty`.
 
+- The Sprig date functions: `now`, `date`, `dateInZone`, `htmlDate`, `htmlDateInZone`, `toDate`, `mustToDate`,
+  `dateModify`, `mustDateModify`, `unixEpoch`, `ago`, `duration`, `durationRound` and their snake_case aliases.
+  They format and parse Go reference layouts such as `2006-01-02T15:04:05Z07:00`, with IANA zones from `jiff`.
+- **`Value::Time`**, Go's `time.Time` for templates. It prints as Go's `Time.String` does, and JSON and YAML
+  write it as RFC 3339. Adding the variant breaks exhaustive matches on `Value`.
+
 ### Changed
+
+- An integer passed to `duration` or `durationRound` counts as Go's `int64`, so `duration 90` gives `1m30s`;
+  in Go an `int` literal there gives `0s`.
 
 - A float literal such as `2.0` or `1e6` stays a float, as in Go: `typeOf 2.0` is `float64`, `{{ 1e6 }}`
   renders `1e+06` and `range 3.0` is an error.

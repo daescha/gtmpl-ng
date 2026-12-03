@@ -9,6 +9,7 @@ const VALUES: &str = include_str!("helm_conformance/values.json");
 
 #[test]
 fn helm_rendering_matches_go() {
+    std::env::set_var("TZ", "Asia/Kolkata");
     let values = serde_json_value_to_gtmpl_value(serde_json::from_str(VALUES).unwrap());
     let context = Context::from(values);
     let mut failures = Vec::new();

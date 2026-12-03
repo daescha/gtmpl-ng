@@ -8,6 +8,7 @@
 pub mod certs;
 pub mod conversion;
 pub mod crypto;
+pub mod date;
 pub mod dicts;
 pub mod encoding;
 pub mod lists;
@@ -274,6 +275,22 @@ pub static HELM_FUNCTIONS: &[(&str, Func)] = &[
     ("mustRegexFindAll", regex::must_regex_find_all as Func),
     ("regexFind", regex::regex_find as Func),
     ("regexQuoteMeta", regex::regex_quote_meta as Func),
+    ("ago", date::ago as Func),
+    ("date", date::date as Func),
+    ("date_in_zone", date::date_in_zone as Func),
+    ("date_modify", date::date_modify as Func),
+    ("dateInZone", date::date_in_zone as Func),
+    ("dateModify", date::date_modify as Func),
+    ("duration", date::duration as Func),
+    ("durationRound", date::duration_round as Func),
+    ("htmlDate", date::html_date as Func),
+    ("htmlDateInZone", date::html_date_in_zone as Func),
+    ("must_date_modify", date::must_date_modify as Func),
+    ("mustDateModify", date::must_date_modify as Func),
+    ("mustToDate", date::must_to_date as Func),
+    ("now", date::now as Func),
+    ("toDate", date::to_date as Func),
+    ("unixEpoch", date::unix_epoch as Func),
     ("semver", semver::semver as Func),
     ("semverCompare", semver::semver_compare as Func),
     ("fromYamlArray", utils::from_yaml_array as Func),

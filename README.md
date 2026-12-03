@@ -167,7 +167,7 @@ fn main() {
         "web   |003|1.50|\"web\""
     );
 
-    // The Helm function set: 187 functions, including the pipeline staples.
+    // The Helm function set: 203 functions, including the pipeline staples.
     assert_eq!(render("{{ .name | upper | quote }}"), "\"WEB\"");
     assert_eq!(render("{{ .ports | first }}"), "80");
     assert_eq!(render("{{ toYaml .ports }}"), "- 80\n- 443");
@@ -406,7 +406,7 @@ if your function turns a number from the template into an allocation, or
 | flag | what it adds |
 |---|---|
 | *(none)* | the engine and the built-in functions Go has: `printf`, `len`, `index`, `eq`, `and`, `call`, … |
-| `helm-functions` | 187 Helm-compatible functions — `upper`, `toYaml`, `b64enc`, `sha256sum`, `trunc`, `default`, … |
+| `helm-functions` | 203 Helm-compatible functions — `upper`, `toYaml`, `b64enc`, `sha256sum`, `trunc`, `default`, `date`, … |
 | `mows-functions` | 3 more: `mowsRandomString`, `mowsDigest`, `mowsJoinDomain` |
 | `all-functions` | both of the above, and `all_functions()` to register them in one call |
 | `gtmpl_dynamic_template` | `{{ template (pipeline) }}`, so the template name can be computed |
