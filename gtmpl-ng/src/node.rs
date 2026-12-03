@@ -857,7 +857,7 @@ impl NumberNode {
                 } else if is_i64 {
                     Value::from(as_i64)
                 } else {
-                    Value::from(as_f64)
+                    Value::Number(gtmpl_value_ng::Number::float(as_f64))
                 };
 
                 Ok(NumberNode {

@@ -15,7 +15,7 @@ fn formatting_matches_the_recorded_go_behaviour() {
     // otherwise vanish from the run without a trace, which is the one way this fixture
     // can quietly stop covering what it says it covers.
     const RECORDED_CASES: usize = 442;
-    const RECORDED_ERROR_CASES: usize = 60;
+    const RECORDED_ERROR_CASES: usize = 61;
 
     let mut checked = 0;
     let mut error_cases = 0;

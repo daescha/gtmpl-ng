@@ -20,6 +20,8 @@ All three crates in this repository share one version and are released together.
 
 ### Changed
 
+- A float literal such as `2.0` or `1e6` stays a float, as in Go: `typeOf 2.0` is `float64`, `{{ 1e6 }}`
+  renders `1e+06` and `range 3.0` is an error.
 - **`typeOf`, `kindOf`, `typeIs` and `kindIs` use Go's type names**, as Helm does: `int`,
   `float64`, `string`, `[]interface {}`, `map[string]interface {}` and the `reflect.Kind`
   names `slice`, `map` and `invalid`. Templates that compared against `number` or `array`
