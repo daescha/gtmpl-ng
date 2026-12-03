@@ -16,6 +16,7 @@ pub mod math;
 pub mod misc;
 pub mod paths;
 pub mod regex;
+pub mod semver;
 pub mod string;
 pub mod types;
 pub mod utils;
@@ -272,6 +273,8 @@ pub static HELM_FUNCTIONS: &[(&str, Func)] = &[
     ("mustRegexFindAll", regex::must_regex_find_all as Func),
     ("regexFind", regex::regex_find as Func),
     ("regexQuoteMeta", regex::regex_quote_meta as Func),
+    ("semver", semver::semver as Func),
+    ("semverCompare", semver::semver_compare as Func),
     ("mustRegexFind", regex::must_regex_find as Func),
     ("regexReplaceAll", regex::regex_replace_all as Func),
     ("mustRegexReplaceAll", regex::must_regex_replace_all as Func),

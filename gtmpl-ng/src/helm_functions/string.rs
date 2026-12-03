@@ -816,7 +816,7 @@ fn strslice(value: &Value) -> Vec<String> {
     }
 }
 
-fn arg<'a>(
+pub(crate) fn arg<'a>(
     args: &'a [Value],
     index: usize,
     function: &str,

@@ -15,6 +15,9 @@ All three crates in this repository share one version and are released together.
 - **`tests/helm_conformance.txt`**, cases rendered by Go with Sprig and Helm's functions
   and checked against this engine, with the generator in `tests/helm_conformance/`.
 
+- `semverCompare` and `semver`, ported from Masterminds semver v3.3.0: ranges, `x` wildcards, `~`, `^`, `||`
+  and the prerelease rules. `semver` returns a map of `Major`, `Minor`, `Patch`, `Prerelease`, `Metadata` and `Original`.
+
 ### Changed
 
 - **`typeOf`, `kindOf`, `typeIs` and `kindIs` use Go's type names**, as Helm does: `int`,
