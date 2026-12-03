@@ -46,7 +46,9 @@ pub fn to_yaml(args: &[Value]) -> Result<Value, FuncError> {
     )
     .map_err(|e| FuncError::Generic(e.to_string()))?;
 
-    Ok(Value::String(yaml))
+    Ok(Value::String(
+        yaml.strip_suffix('\n').unwrap_or(&yaml).to_owned(),
+    ))
 }
 
 pub fn from_json(args: &[Value]) -> Result<Value, FuncError> {
@@ -61,34 +63,41 @@ pub fn from_json(args: &[Value]) -> Result<Value, FuncError> {
     Ok(Value::from(value))
 }
 
-pub fn to_json(args: &[Value]) -> Result<Value, FuncError> {
-    let value = &args.first().ok_or(FuncError::ExactlyXArgs(
+fn json(args: &[Value], pretty: bool, escape_html: bool) -> Result<Value, FuncError> {
+    let value = args.first().ok_or(FuncError::ExactlyXArgs(
         "This function requires exactly 1 argument.".to_string(),
         1,
     ))?;
-
-    let json = serde_json::to_string(
-        &gtmpl_value_to_serde_json_value(value)
-            .map_err(|e| FuncError::Generic(format!("Error converting to json: {}", e)))?,
-    )
+    let value = gtmpl_value_to_serde_json_value(value)
+        .map_err(|e| FuncError::Generic(format!("Error converting to json: {}", e)))?;
+    let json = if pretty {
+        serde_json::to_string_pretty(&value)
+    } else {
+        serde_json::to_string(&value)
+    }
     .map_err(|e| FuncError::Generic(e.to_string()))?;
+    // Go's encoder escapes these inside strings, the only place JSON output can hold them.
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        match c {
+            '<' | '>' | '&' if escape_html => out.push_str(&format!("\\u{:04x}", c as u32)),
+            '\u{2028}' | '\u{2029}' => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    Ok(Value::String(out))
+}
 
-    Ok(Value::String(json))
+pub fn to_json(args: &[Value]) -> Result<Value, FuncError> {
+    json(args, false, true)
 }
 
 pub fn to_pretty_json(args: &[Value]) -> Result<Value, FuncError> {
-    let value = &args.first().ok_or(FuncError::ExactlyXArgs(
-        "This function requires exactly 1 argument.".to_string(),
-        1,
-    ))?;
+    json(args, true, true)
+}
 
-    let json = serde_json::to_string_pretty(
-        &gtmpl_value_to_serde_json_value(value)
-            .map_err(|e| FuncError::Generic(format!("Error converting to json: {}", e)))?,
-    )
-    .map_err(|e| FuncError::Generic(e.to_string()))?;
-
-    Ok(Value::String(json))
+pub fn to_raw_json(args: &[Value]) -> Result<Value, FuncError> {
+    json(args, false, false)
 }
 
 #[cfg(test)]
@@ -171,12 +180,12 @@ mod tests {
     #[test]
     fn to_yaml_writes_integers() {
         for (value, expected) in [
-            (Value::from(vec![1u64, 2, 3]), "- 1\n- 2\n- 3\n"),
-            (Value::from(7u64), "7\n"),
-            (Value::from(-5i64), "-5\n"),
-            (Value::from(u64::MAX), "18446744073709551615\n"),
-            (Value::from(1.5f64), "1.5\n"),
-            (Value::from("s"), "s\n"),
+            (Value::from(vec![1u64, 2, 3]), "- 1\n- 2\n- 3"),
+            (Value::from(7u64), "7"),
+            (Value::from(-5i64), "-5"),
+            (Value::from(u64::MAX), "18446744073709551615"),
+            (Value::from(1.5f64), "1.5"),
+            (Value::from("s"), "s"),
         ] {
             assert_eq!(
                 to_yaml(std::slice::from_ref(&value)).unwrap().to_string(),

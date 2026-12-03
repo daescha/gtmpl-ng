@@ -45,22 +45,28 @@ pub fn clean(args: &[Value]) -> Result<Value, FuncError> {
         "This function requires exactly 1 argument.".to_string(),
         1,
     ))?;
+    Ok(Value::String(go_clean(&path.to_string())))
+}
 
-    let path_str = path.to_string();
-    let path = Path::new(&path_str);
-
-    // Normalize the path (remove redundant separators, resolve ".")
-    let cleaned = path
-        .components()
-        .fold(std::path::PathBuf::new(), |mut path, component| {
-            match component {
-                std::path::Component::CurDir => {}
-                _ => path.push(component),
+/// Go's `path.Clean`: lexical, so `..` drops the element before it and never climbs above the root.
+fn go_clean(path: &str) -> String {
+    let rooted = path.starts_with('/');
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|p| *p != "..") => {
+                parts.pop();
             }
-            path
-        });
-
-    Ok(Value::String(cleaned.to_str().unwrap_or("").to_string()))
+            ".." if rooted => {}
+            part => parts.push(part),
+        }
+    }
+    match (rooted, parts.join("/")) {
+        (true, joined) => format!("/{joined}"),
+        (false, joined) if joined.is_empty() => ".".to_owned(),
+        (false, joined) => joined,
+    }
 }
 
 /// Get the file extension

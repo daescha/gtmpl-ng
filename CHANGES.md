@@ -2,6 +2,22 @@
 
 All three crates in this repository share one version and are released together.
 
+## Unreleased
+
+### Changed
+
+- **`typeOf`, `kindOf`, `typeIs` and `kindIs` use Go's type names**, as Helm does: `int`,
+  `float64`, `string`, `[]interface {}`, `map[string]interface {}` and the `reflect.Kind`
+  names `slice`, `map` and `invalid`. Templates that compared against `number` or `array`
+  need the Go name. An integer is `int` whether it is a literal or a function's result.
+
+### Fixed
+
+- **`toYaml` drops the trailing newline**, as Helm's does, so `toYaml . | nindent 2`
+  no longer leaves an empty indented line.
+- **`toJson` and `toPrettyJson` escape `<`, `>` and `&`** inside strings, as Go's encoder does.
+- **`clean` resolves `..`** lexically, as Go's `path.Clean` does.
+
 ## [1.0.0] - 2026-10-12
 
 A template is not always written by the program that renders it. When it can arrive

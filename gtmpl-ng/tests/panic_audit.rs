@@ -190,7 +190,7 @@ fn add_returns_number_not_string() {
     // which broke downstream numeric pipelines (e.g. `add 3 5 | add 1`
     // would re-parse a string through the i64 path).
     let out = render(r#"{{ add 3 5 | typeOf }}"#, Value::Nil).unwrap();
-    assert_eq!(out, "number", "add should produce Value::Number");
+    assert_eq!(out, "int", "add should produce Value::Number");
 }
 
 #[test]

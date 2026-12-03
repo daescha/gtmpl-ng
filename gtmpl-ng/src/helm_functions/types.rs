@@ -63,63 +63,66 @@ pub fn to_strings(args: &[Value]) -> Result<Value, FuncError> {
     }
 }
 
-/// Get the type of a value
-pub fn type_of(args: &[Value]) -> Result<Value, FuncError> {
-    let value = args.first().ok_or(FuncError::ExactlyXArgs(
+/// The type name Go's `%T` gives the value a template sees.
+fn go_type(value: &Value) -> &'static str {
+    match value {
+        Value::Nil | Value::NoValue => "<nil>",
+        Value::Bool(_) => "bool",
+        Value::Number(n) => match n.kind() {
+            gtmpl_value_ng::NumberKind::Float(_) => "float64",
+            _ if n.as_i64().is_some() => "int",
+            _ => "uint64",
+        },
+        Value::String(_) => "string",
+        Value::Array(_) => "[]interface {}",
+        Value::Object(_) | Value::Map(_) => "map[string]interface {}",
+        Value::Function(_) => "func",
+    }
+}
+
+/// The `reflect.Kind` name Go gives the value.
+fn go_kind(value: &Value) -> &'static str {
+    match value {
+        Value::Nil | Value::NoValue => "invalid",
+        Value::Array(_) => "slice",
+        Value::Object(_) | Value::Map(_) => "map",
+        other => go_type(other),
+    }
+}
+
+fn one(args: &[Value]) -> Result<&Value, FuncError> {
+    args.first().ok_or(FuncError::ExactlyXArgs(
         "This function requires exactly 1 argument.".to_string(),
         1,
-    ))?;
-
-    let type_name = match value {
-        Value::Nil => "nil",
-        Value::Bool(_) => "bool",
-        Value::Number(_) => "number",
-        Value::String(_) => "string",
-        Value::Array(_) => "array",
-        Value::Object(_) => "object",
-        Value::Map(_) => "map",
-        Value::Function(_) => "function",
-        Value::NoValue => "novalue",
-    };
-
-    Ok(Value::String(type_name.to_string()))
+    ))
 }
 
-/// Get the kind of a value
+fn two(args: &[Value]) -> Result<(String, &Value), FuncError> {
+    match args {
+        [name, value, ..] => Ok((name.to_string(), value)),
+        _ => Err(FuncError::ExactlyXArgs(
+            "This function requires exactly 2 arguments.".to_string(),
+            2,
+        )),
+    }
+}
+
+pub fn type_of(args: &[Value]) -> Result<Value, FuncError> {
+    Ok(Value::String(go_type(one(args)?).to_owned()))
+}
+
 pub fn kind_of(args: &[Value]) -> Result<Value, FuncError> {
-    type_of(args)
+    Ok(Value::String(go_kind(one(args)?).to_owned()))
 }
 
-/// Check if value is of a specific type
 pub fn type_is(args: &[Value]) -> Result<Value, FuncError> {
-    let type_name = args.first().ok_or(FuncError::ExactlyXArgs(
-        "This function requires exactly 2 arguments.".to_string(),
-        2,
-    ))?;
-    let value = args.get(1).ok_or(FuncError::ExactlyXArgs(
-        "This function requires exactly 2 arguments.".to_string(),
-        2,
-    ))?;
-
-    let type_name = type_name.to_string();
-    let actual_type = match value {
-        Value::Nil => "nil",
-        Value::Bool(_) => "bool",
-        Value::Number(_) => "number",
-        Value::String(_) => "string",
-        Value::Array(_) => "array",
-        Value::Object(_) => "object",
-        Value::Map(_) => "map",
-        Value::Function(_) => "function",
-        Value::NoValue => "novalue",
-    };
-
-    Ok(Value::Bool(type_name == actual_type))
+    let (name, value) = two(args)?;
+    Ok(Value::Bool(name == go_type(value)))
 }
 
-/// Check if value is of a specific kind
 pub fn kind_is(args: &[Value]) -> Result<Value, FuncError> {
-    type_is(args)
+    let (name, value) = two(args)?;
+    Ok(Value::Bool(name == go_kind(value)))
 }
 
 /// Check deep equality
@@ -158,10 +161,10 @@ mod tests {
         assert_eq!(result.to_string(), "string");
 
         let result = type_of(&[Value::Number(42.into())]).unwrap();
-        assert_eq!(result.to_string(), "number");
+        assert_eq!(result.to_string(), "int");
 
         let result = type_of(&[Value::Array(vec![])]).unwrap();
-        assert_eq!(result.to_string(), "array");
+        assert_eq!(result.to_string(), "[]interface {}");
     }
 
     #[test]
@@ -174,7 +177,7 @@ mod tests {
         assert_eq!(result, Value::Bool(true));
 
         let result = type_is(&[
-            Value::String("number".to_string()),
+            Value::String("int".to_string()),
             Value::String("hello".to_string()),
         ])
         .unwrap();
