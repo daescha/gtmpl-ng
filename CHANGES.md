@@ -2,7 +2,7 @@
 
 All three crates in this repository share one version and are released together.
 
-## Unreleased
+## 2.0.0
 
 ### Added
 
