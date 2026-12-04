@@ -123,7 +123,9 @@ fn next_std(layout: &str) -> (&str, Option<Std>, &str) {
             b'1' => (Std::NumMonth, 1),
             b'2' if at(i, "2006") => (Std::LongYear, 4),
             b'2' => (Std::Day, 1),
-            b'_' if at(i, "_2006") => return (&layout[..i + 1], Some(Std::LongYear), &layout[i + 5..]),
+            b'_' if at(i, "_2006") => {
+                return (&layout[..i + 1], Some(Std::LongYear), &layout[i + 5..])
+            }
             b'_' if at(i, "_2") => (Std::UnderDay, 2),
             b'_' if at(i, "__2") => (Std::UnderYearDay, 3),
             b'3' => (Std::Hour12, 1),
@@ -355,7 +357,11 @@ impl Time {
                             v.get(..m.len()).is_some_and(|p| p.eq_ignore_ascii_case(m))
                         })
                         .ok_or_else(bad)?;
-                    v = &v[if std == Std::Month { 3 } else { MONTHS[i].len() }..];
+                    v = &v[if std == Std::Month {
+                        3
+                    } else {
+                        MONTHS[i].len()
+                    }..];
                     month = i as i64 + 1;
                 }
                 Std::NumMonth | Std::ZeroMonth => {
@@ -420,7 +426,11 @@ impl Time {
                     }
                 }
                 Std::PM | Std::Pm => {
-                    let (p, a) = if std == Std::PM { ("PM", "AM") } else { ("pm", "am") };
+                    let (p, a) = if std == Std::PM {
+                        ("PM", "AM")
+                    } else {
+                        ("pm", "am")
+                    };
                     match v.get(..2) {
                         Some(s) if s == p => pm = true,
                         Some(s) if s == a => am = true,
@@ -452,7 +462,11 @@ impl Time {
                     if !digits.bytes().all(|c| c.is_ascii_digit()) {
                         return Err(bad());
                     }
-                    let part = |i: usize| digits.get(i..i + 2).map_or(0, |s| s.parse::<i32>().unwrap());
+                    let part = |i: usize| {
+                        digits
+                            .get(i..i + 2)
+                            .map_or(0, |s| s.parse::<i32>().unwrap())
+                    };
                     let secs = part(0) * 3600 + part(2) * 60 + part(4);
                     zone_offset = Some(if b[0] == b'-' { -secs } else { secs });
                     v = &v[width..];
@@ -469,7 +483,11 @@ impl Time {
                     zone_name = Some(v[..n].to_owned());
                     v = &v[n..];
                 }
-                Std::Frac { nine, digits, sep: _ } => {
+                Std::Frac {
+                    nine,
+                    digits,
+                    sep: _,
+                } => {
                     let b = v.as_bytes();
                     if !matches!(b.first(), Some(b'.' | b',')) || !digit_at(b, 1) {
                         if nine {
@@ -509,7 +527,9 @@ impl Time {
                 m += 1;
             }
             if month >= 0 && month != m || day >= 0 && day != d || d > dim(m) {
-                return Err(format!("parsing time {value:?}: day-of-year does not match"));
+                return Err(format!(
+                    "parsing time {value:?}: day-of-year does not match"
+                ));
             }
             (month, day) = (m, d);
         }
@@ -525,25 +545,46 @@ impl Time {
         )
         .map_err(|_| format!("parsing time {value:?}: day out of range"))?;
         let at = |tz: &TimeZone| tz.to_ambiguous_timestamp(civil).compatible().ok();
-        let utc_ts = at(&TimeZone::UTC).ok_or_else(|| format!("parsing time {value:?}: out of range"))?;
+        let utc_ts =
+            at(&TimeZone::UTC).ok_or_else(|| format!("parsing time {value:?}: out of range"))?;
         let local = system();
         if utc {
-            return Ok(Time { ts: utc_ts, tz: TimeZone::UTC, name: None });
+            return Ok(Time {
+                ts: utc_ts,
+                tz: TimeZone::UTC,
+                name: None,
+            });
         }
         if let Some(off) = zone_offset {
             let ts = utc_ts - jiff::SignedDuration::from_secs(off.into());
             if local.to_offset(ts).seconds() == off {
-                return Ok(Time { ts, tz: local, name: None });
+                return Ok(Time {
+                    ts,
+                    tz: local,
+                    name: None,
+                });
             }
             let tz = TimeZone::fixed(Offset::from_seconds(off).map_err(|e| e.to_string())?);
-            return Ok(Time { ts, tz, name: Some(String::new()) });
+            return Ok(Time {
+                ts,
+                tz,
+                name: Some(String::new()),
+            });
         }
         if let Some(name) = zone_name {
             let ts = at(&local).unwrap_or(utc_ts);
             if local.to_offset_info(ts).abbreviation() == name {
-                return Ok(Time { ts, tz: local, name: None });
+                return Ok(Time {
+                    ts,
+                    tz: local,
+                    name: None,
+                });
             }
-            return Ok(Time { ts: utc_ts, tz: TimeZone::UTC, name: Some(name) });
+            return Ok(Time {
+                ts: utc_ts,
+                tz: TimeZone::UTC,
+                name: Some(name),
+            });
         }
         Ok(Time {
             ts: at(&local).unwrap_or(utc_ts),
@@ -570,7 +611,9 @@ fn skip<'a>(mut v: &'a str, mut prefix: &str) -> Option<&'a str> {
 }
 
 fn fixed(v: &mut &str, n: usize) -> Option<i64> {
-    let s = v.get(..n).filter(|s| s.bytes().all(|c| c.is_ascii_digit()))?;
+    let s = v
+        .get(..n)
+        .filter(|s| s.bytes().all(|c| c.is_ascii_digit()))?;
     *v = &v[n..];
     s.parse().ok()
 }
@@ -580,7 +623,13 @@ fn getnum(v: &mut &str, fixed_width: bool) -> Option<i64> {
     if !digit_at(b, 0) {
         return None;
     }
-    let n = if digit_at(b, 1) { 2 } else if fixed_width { return None } else { 1 };
+    let n = if digit_at(b, 1) {
+        2
+    } else if fixed_width {
+        return None;
+    } else {
+        1
+    };
     fixed(v, n)
 }
 
@@ -593,7 +642,9 @@ fn getnum3(v: &mut &str, fixed_width: bool) -> Option<i64> {
 }
 
 fn nanos(digits: &str) -> i64 {
-    format!("{:0<9}", &digits[..digits.len().min(9)]).parse().unwrap()
+    format!("{:0<9}", &digits[..digits.len().min(9)])
+        .parse()
+        .unwrap()
 }
 
 impl fmt::Display for Time {

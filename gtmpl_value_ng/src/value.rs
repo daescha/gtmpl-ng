@@ -1,8 +1,8 @@
+use crate::time::Time;
 use std::cmp::PartialEq;
 use std::collections::HashMap;
 use std::fmt;
 use thiserror::Error;
-use crate::time::Time;
 
 #[doc(inline)]
 pub use crate::number::{Number, NumberKind};

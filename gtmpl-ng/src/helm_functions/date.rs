@@ -6,7 +6,12 @@ use super::string::arg;
 
 const SECOND: i64 = 1_000_000_000;
 
-fn text<'a>(args: &'a [Value], i: usize, function: &str, count: usize) -> Result<&'a str, FuncError> {
+fn text<'a>(
+    args: &'a [Value],
+    i: usize,
+    function: &str,
+    count: usize,
+) -> Result<&'a str, FuncError> {
     match arg(args, i, function, count)? {
         Value::String(s) => Ok(s),
         _ => Err(FuncError::UnableToConvertFromValue),
@@ -48,7 +53,11 @@ pub fn format_duration(d: i64) -> String {
         let f = format!("{:0w$}", *u % p, w = prec as usize);
         *u /= p;
         let f = f.trim_end_matches('0');
-        if f.is_empty() { String::new() } else { format!(".{f}") }
+        if f.is_empty() {
+            String::new()
+        } else {
+            format!(".{f}")
+        }
     };
     let body = if u == 0 {
         return "0s".to_owned();
@@ -69,7 +78,11 @@ pub fn format_duration(d: i64) -> String {
             _ => format!("{h}h{m}m{s}{f}s"),
         }
     };
-    if d < 0 { format!("-{body}") } else { body }
+    if d < 0 {
+        format!("-{body}")
+    } else {
+        body
+    }
 }
 
 /// Parses Go's duration text such as `-1h30m` or `1.5s` into nanoseconds, as `time.ParseDuration` does.
@@ -111,7 +124,11 @@ pub fn parse_duration(s: &str) -> Result<i64, String> {
             "h" => 3600 * SECOND as u128,
             _ => return Err(format!("time: unknown unit {unit:?} in duration {s:?}")),
         };
-        let w: u128 = if whole.is_empty() { 0 } else { whole.parse().map_err(|_| invalid())? };
+        let w: u128 = if whole.is_empty() {
+            0
+        } else {
+            whole.parse().map_err(|_| invalid())?
+        };
         let digits = &fraction[..fraction.len().min(30)];
         let f = if digits.is_empty() {
             0
@@ -129,7 +146,11 @@ pub fn parse_duration(s: &str) -> Result<i64, String> {
     if !neg && total == 1 << 63 {
         return Err(invalid());
     }
-    Ok(if neg { (total as i128).wrapping_neg() as i64 } else { total as i64 })
+    Ok(if neg {
+        (total as i128).wrapping_neg() as i64
+    } else {
+        total as i64
+    })
 }
 
 pub fn now(_args: &[Value]) -> Result<Value, FuncError> {
@@ -167,7 +188,9 @@ pub fn html_date_in_zone(args: &[Value]) -> Result<Value, FuncError> {
 pub fn date_modify(args: &[Value]) -> Result<Value, FuncError> {
     let d = text(args, 0, "dateModify", 2)?;
     let t = time(args, 1, "dateModify")?;
-    Ok(Value::Time(parse_duration(d).map_or_else(|_| t.clone(), |d| t.add(d))))
+    Ok(Value::Time(
+        parse_duration(d).map_or_else(|_| t.clone(), |d| t.add(d)),
+    ))
 }
 
 pub fn must_date_modify(args: &[Value]) -> Result<Value, FuncError> {
@@ -177,11 +200,16 @@ pub fn must_date_modify(args: &[Value]) -> Result<Value, FuncError> {
 
 pub fn to_date(args: &[Value]) -> Result<Value, FuncError> {
     let (layout, s) = (text(args, 0, "toDate", 2)?, text(args, 1, "toDate", 2)?);
-    Ok(Value::Time(Time::parse_in_local(layout, s).unwrap_or_else(|_| Time::zero())))
+    Ok(Value::Time(
+        Time::parse_in_local(layout, s).unwrap_or_else(|_| Time::zero()),
+    ))
 }
 
 pub fn must_to_date(args: &[Value]) -> Result<Value, FuncError> {
-    let (layout, s) = (text(args, 0, "mustToDate", 2)?, text(args, 1, "mustToDate", 2)?);
+    let (layout, s) = (
+        text(args, 0, "mustToDate", 2)?,
+        text(args, 1, "mustToDate", 2)?,
+    );
     Time::parse_in_local(layout, s)
         .map(Value::Time)
         .map_err(FuncError::Generic)
@@ -198,7 +226,11 @@ pub fn ago(args: &[Value]) -> Result<Value, FuncError> {
     arg(args, 0, "ago", 1)?;
     let d = since(&instant(args.first()));
     let r = d % SECOND;
-    let rounded = if r.abs() * 2 >= SECOND { d - r + r.signum() * SECOND } else { d - r };
+    let rounded = if r.abs() * 2 >= SECOND {
+        d - r + r.signum() * SECOND
+    } else {
+        d - r
+    };
     Ok(Value::String(format_duration(rounded)))
 }
 
@@ -265,9 +297,15 @@ mod tests {
             ("+.5s", Ok(SECOND / 2)),
             ("1µs", Ok(1_000)),
             ("1", Err("time: missing unit in duration \"1\"".to_owned())),
-            ("1d", Err("time: unknown unit \"d\" in duration \"1d\"".to_owned())),
+            (
+                "1d",
+                Err("time: unknown unit \"d\" in duration \"1d\"".to_owned()),
+            ),
             ("-9223372036854775808ns", Ok(i64::MIN)),
-            ("9223372036854775808ns", Err("time: invalid duration \"9223372036854775808ns\"".to_owned())),
+            (
+                "9223372036854775808ns",
+                Err("time: invalid duration \"9223372036854775808ns\"".to_owned()),
+            ),
             ("", Err("time: invalid duration \"\"".to_owned())),
         ] {
             assert_eq!(parse_duration(s), d, "{s}");
