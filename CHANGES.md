@@ -19,7 +19,8 @@ All three crates in this repository share one version and are released together.
   and the prerelease rules. `semver` returns a map of `Major`, `Minor`, `Patch`, `Prerelease`, `Metadata` and `Original`.
 
 - `toToml` and `fromToml`, with the layout of the BurntSushi encoder Helm uses; `fromYamlArray`, `fromJsonArray`
-  and `toYamlPretty`.
+  and `toYamlPretty`. `fromToml` decodes datetimes to times, with BurntSushi's `date-local` and `datetime-local`
+  zones for local ones, and `toToml` writes times back as TOML datetimes.
 
 - The Sprig date functions: `now`, `date`, `dateInZone`, `htmlDate`, `htmlDateInZone`, `toDate`, `mustToDate`,
   `dateModify`, `mustDateModify`, `unixEpoch`, `ago`, `duration`, `durationRound` and their snake_case aliases.

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use gtmpl_value_ng::{FuncError, NumberKind, Value};
+use gtmpl_value_ng::{FuncError, NumberKind, Time, Value, RFC3339_NANO};
 
 use crate::printf::sprintf;
 
@@ -113,6 +113,18 @@ fn element(out: &mut String, v: &Value) -> Out {
             }
             out.push('}');
         }
+        Value::Time(t) => {
+            let local = match t.format("MST").as_str() {
+                "datetime-local" => Some("2006-01-02T15:04:05.999999999"),
+                "date-local" => Some("2006-01-02"),
+                "time-local" => Some("15:04:05.999999999"),
+                _ => None,
+            };
+            out.push_str(&match local {
+                Some(layout) => t.in_zone("UTC").unwrap().format(layout),
+                None => t.format(RFC3339_NANO),
+            })
+        }
         other => return Err(format!("toml: unsupported type: {other:?}")),
     }
     Ok(())
@@ -186,7 +198,20 @@ fn from_toml_value(v: toml::Value) -> Value {
         toml::Value::Integer(i) => Value::from(i),
         toml::Value::Float(f) => Value::from(f),
         toml::Value::Boolean(b) => Value::Bool(b),
-        toml::Value::Datetime(d) => Value::String(d.to_string()),
+        toml::Value::Datetime(d) => {
+            let (layout, zone) = match (d.date, d.time, d.offset) {
+                (_, _, Some(_)) => (RFC3339_NANO, None),
+                (Some(_), Some(_), None) => {
+                    ("2006-01-02T15:04:05.999999999", Some("datetime-local"))
+                }
+                (Some(_), None, None) => ("2006-01-02", Some("date-local")),
+                _ => ("15:04:05.999999999", Some("time-local")),
+            };
+            match Time::parse_in_local(layout, &d.to_string()) {
+                Ok(t) => Value::Time(zone.map_or(t.clone(), |z| t.with_zone_name(z))),
+                Err(_) => Value::String(d.to_string()),
+            }
+        }
         toml::Value::Array(a) => Value::Array(a.into_iter().map(from_toml_value).collect()),
         toml::Value::Table(t) => Value::Map(
             t.into_iter()

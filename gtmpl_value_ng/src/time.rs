@@ -316,6 +316,16 @@ impl Time {
         out
     }
 
+    /// The same instant at its current offset under another zone name, as Go's `time.FixedZone(name, offset)`.
+    pub fn with_zone_name(&self, name: &str) -> Time {
+        let offset = self.tz.to_offset(self.ts);
+        Time {
+            ts: self.ts,
+            tz: TimeZone::fixed(offset),
+            name: Some(name.to_owned()),
+        }
+    }
+
     /// Parses like Go's `time.ParseInLocation(layout, value, time.Local)`.
     pub fn parse_in_local(layout: &str, value: &str) -> Result<Time, String> {
         let fail = |elem: &str, rest: &str, msg: &str| {
