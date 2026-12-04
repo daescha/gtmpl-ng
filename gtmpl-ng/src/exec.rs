@@ -317,6 +317,9 @@ fn resolve_field<'v>(receiver: &'v Value, field_name: &str) -> Result<FieldOutco
             Some(field) => Ok(FieldOutcome::Found(field)),
             None => Ok(FieldOutcome::Absent),
         },
+        Value::Time(_) => gtmpl_value_ng::time_method(field_name)
+            .map(FieldOutcome::Found)
+            .ok_or_else(|| ExecError::NoFieldFor(field_name.to_string(), receiver.clone())),
         // Reached when an earlier miss was carried here, possibly through a variable.
         Value::NoValue => Ok(FieldOutcome::Absent),
         _ => Err(ExecError::OnlyMapsAndObjectsHaveFields),
@@ -647,7 +650,7 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
 
         match *(*first_word) {
             Nodes::Field(ref n) => return self.eval_field_node(ctx, n, &cmd.args, val),
-            Nodes::Variable(ref n) => return self.eval_variable_node(n, &cmd.args, val),
+            Nodes::Variable(ref n) => return self.eval_variable_node(ctx, n, &cmd.args, val),
             Nodes::Pipe(ref n) => return self.eval_pipeline(ctx, n),
             Nodes::Chain(ref n) => return self.eval_chain_node(ctx, n, &cmd.args, val),
             Nodes::Identifier(ref n) => return self.eval_function(ctx, n, &cmd.args, val),
@@ -844,7 +847,7 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
             return Err(ExecError::NoFieldsInEvalChainNode);
         }
         let pipe = self.eval_arg(ctx, &chain.node)?;
-        self.eval_field_chain(&pipe, &chain.field, args, fin)
+        self.eval_field_chain(ctx, &pipe, &chain.field, args, fin)
     }
 
     fn eval_arg(&mut self, ctx: &Context, node: &Nodes) -> Result<Value, ExecError> {
@@ -852,7 +855,7 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
             Nodes::Dot(_) => Ok(ctx.dot.clone()),
             Nodes::Nil(_) => Ok(Value::Nil),
             Nodes::Field(ref n) => self.eval_field_node(ctx, n, &[], &None), // args?
-            Nodes::Variable(ref n) => self.eval_variable_node(n, &[], &None),
+            Nodes::Variable(ref n) => self.eval_variable_node(ctx, n, &[], &None),
             Nodes::Pipe(ref n) => self.eval_pipeline(ctx, n),
             // Nodes::Identifier
             Nodes::Identifier(ref n) => self.eval_function(ctx, n, &[], &None),
@@ -873,11 +876,12 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
         args: &[Nodes],
         fin: &Option<Value>,
     ) -> Result<Value, ExecError> {
-        self.eval_field_chain(&ctx.dot, &field.ident, args, fin)
+        self.eval_field_chain(ctx, &ctx.dot, &field.ident, args, fin)
     }
 
     fn eval_field_chain(
         &mut self,
+        ctx: &Context,
         receiver: &Value,
         ident: &[String],
         args: &[Nodes],
@@ -896,12 +900,12 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
                 ChainLookup::Found(value) => return Ok(value.clone()),
                 ChainLookup::NoValue => return Ok(Value::NoValue),
                 ChainLookup::Function { at } => {
-                    return self.invoke_chain(receiver, ident, at, args, fin)
+                    return self.invoke_chain(ctx, receiver, ident, at, args, fin)
                 }
             }
         }
 
-        self.invoke_chain(receiver, ident, 0, args, fin)
+        self.invoke_chain(ctx, receiver, ident, 0, args, fin)
     }
 
     /// Walks a field chain through `eval_field`, which is the only place allowed to
@@ -913,6 +917,7 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
     /// cloned step by step.
     fn invoke_chain(
         &mut self,
+        ctx: &Context,
         receiver: &Value,
         ident: &[String],
         from: usize,
@@ -930,18 +935,19 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
         }
 
         if from + 1 >= n {
-            return self.eval_field(borrowed, &ident[n - 1], args, fin);
+            return self.eval_field(ctx, borrowed, &ident[n - 1], args, fin);
         }
 
-        let mut owned = self.eval_field(borrowed, &ident[from], &[], &None)?;
+        let mut owned = self.eval_field(ctx, borrowed, &ident[from], &[], &None)?;
         for field_name in ident.iter().take(n - 1).skip(from + 1) {
-            owned = self.eval_field(&owned, field_name, &[], &None)?;
+            owned = self.eval_field(ctx, &owned, field_name, &[], &None)?;
         }
-        self.eval_field(&owned, &ident[n - 1], args, fin)
+        self.eval_field(ctx, &owned, &ident[n - 1], args, fin)
     }
 
     fn eval_field(
         &mut self,
+        ctx: &Context,
         receiver: &Value,
         field_name: &str,
         args: &[Nodes],
@@ -953,14 +959,19 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
         if is_absent(receiver) {
             return Ok(Value::NoValue);
         }
-        if args.len() > 1 || fin.is_some() {
-            return Err(ExecError::NotAFunctionButArguments(field_name.to_string()));
-        }
-
         match resolve_field(receiver, field_name)? {
             FieldOutcome::Found(Value::Function(f)) => {
+                let f = f.f;
+                let mut vals = vec![receiver.clone()];
+                for arg in args.iter().skip(1) {
+                    vals.push(self.eval_arg(ctx, arg)?);
+                }
+                vals.extend(fin.clone());
                 self.writer.check_deadline()?;
-                (f.f)(std::slice::from_ref(receiver)).map_err(Into::into)
+                f(&vals).map_err(Into::into)
+            }
+            _ if args.len() > 1 || fin.is_some() => {
+                Err(ExecError::NotAFunctionButArguments(field_name.to_string()))
             }
             FieldOutcome::Found(field) => Ok(field.clone()),
             FieldOutcome::Absent => Ok(Value::NoValue),
@@ -969,6 +980,7 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
 
     fn eval_variable_node(
         &mut self,
+        ctx: &Context,
         variable: &VariableNode,
         args: &[Nodes],
         fin: &Option<Value>,
@@ -992,7 +1004,7 @@ impl<'a, 'b, 'c, T: Write> State<'a, 'b, 'c, T> {
         }
 
         let val = self.var_value(&variable.ident[0])?;
-        self.invoke_chain(&val, &variable.ident[1..], resume_at, args, fin)
+        self.invoke_chain(ctx, &val, &variable.ident[1..], resume_at, args, fin)
     }
 
     // Walks an `if` or `with` node. They behave the same, except that `with` sets dot.

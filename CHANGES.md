@@ -24,6 +24,8 @@ All three crates in this repository share one version and are released together.
 - The Sprig date functions: `now`, `date`, `dateInZone`, `htmlDate`, `htmlDateInZone`, `toDate`, `mustToDate`,
   `dateModify`, `mustDateModify`, `unixEpoch`, `ago`, `duration`, `durationRound` and their snake_case aliases.
   They format and parse Go reference layouts such as `2006-01-02T15:04:05Z07:00`, with IANA zones from `jiff`.
+- Methods on times, called as in Go: `.Format`, `.Year`, `.Month`, `.Day`, `.Unix`, `.UTC`, `.Add`, `.AddDate`,
+  `.Before`, `.After`, `.Equal`, `.IsZero` and the rest. A function-valued field takes arguments, as a Go method does.
 - **`Value::Time`**, Go's `time.Time` for templates. It prints as Go's `Time.String` does, and JSON and YAML
   write it as RFC 3339. Adding the variant breaks exhaustive matches on `Value`.
 

@@ -291,3 +291,12 @@ a:{{ toYaml (list "x" "z") | nindent 2 }}	OK	"a:\n  - x\n  - z"
 {{ fromYaml "base: &b\x0a  a: 1\x0a  b: 2\x0ac:\x0a  <<: *b\x0a  b: 3" | toJson }}	OK	"{\"base\":{\"a\":1,\"b\":2},\"c\":{\"a\":1,\"b\":3}}"
 {{ (fromYaml "a: 1").a | typeOf }}	OK	"float64"
 {{ printf "%q" "a\x0ab\101\u263a\U0001F4A9" }}	OK	"\"a\\nbA☺💩\""
+{{ $t := toDate "2006-01-02 15:04:05.000" "2024-03-05 13:07:09.250" }}{{ $t.Year }} {{ $t.Month }} {{ $t.Day }} {{ $t.Hour }} {{ $t.Minute }} {{ $t.Second }} {{ $t.Nanosecond }} {{ $t.YearDay }} {{ $t.Weekday }}	OK	"2024 March 5 13 7 9 250000000 65 Tuesday"
+{{ $t := toDate "2006-01-02" "2024-03-05" }}{{ $t.Format "Jan 2, 2006" }}|{{ $t.Unix }}|{{ $t.UnixMilli }}|{{ $t.UTC }}|{{ $t.UTC.Local }}|{{ $t.String }}	OK	"Mar 5, 2024|1709577000|1709577000000|2024-03-04 18:30:00 +0000 UTC|2024-03-05 00:00:00 +0530 IST|2024-03-05 00:00:00 +0530 IST"
+{{ $t := toDate "2006-01-02" "2024-01-31" }}{{ $t.AddDate 0 1 0 }}|{{ $t.AddDate 1 -2 3 }}|{{ $t.Add 3600000000000 }}	OK	"2024-03-02 00:00:00 +0530 IST|2024-12-04 00:00:00 +0530 IST|2024-01-31 01:00:00 +0530 IST"
+{{ $a := toDate "2006-01-02" "2024-01-31" }}{{ $b := toDate "2006-01-02" "2024-02-01" }}{{ $a.Before $b }} {{ $a.After $b }} {{ $a.Equal $a }} {{ $a.Compare $b }} {{ $a.IsZero }} {{ (toDate "2006" "x").IsZero }}	OK	"true false true -1 false true"
+{{ (toDate "2006-01-02" "2024-03-05").Format "2006" | upper }}	OK	"2024"
+{{ "2006-01-02" | (toDate "2006-01-02" "2024-03-05").Format }}	OK	"2024-03-05"
+{{ now.Year | typeOf }}	OK	"int"
+{{ (toDate "2006-01-02" "2024-03-05").Nope }}	ERR	template: t:1:24: executing "t" at <"2024-03-05">: can't evaluate field Nope in type time.Time
+{{ (toDate "2006-01-02" "2024-03-05").Year 1 }}	ERR	template: t:1:24: executing "t" at <"2024-03-05">: wrong number of args for Year: want 0 got 1

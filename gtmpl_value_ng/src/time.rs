@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::{FuncError, Function, Value};
+
 use jiff::civil::DateTime;
 use jiff::tz::{Offset, TimeZone};
 use jiff::Timestamp;
@@ -592,6 +594,120 @@ impl Time {
             name: None,
         })
     }
+}
+
+fn recv(args: &[Value], i: usize) -> Result<&Time, FuncError> {
+    match args.get(i) {
+        Some(Value::Time(t)) => Ok(t),
+        _ => Err(FuncError::UnableToConvertFromValue),
+    }
+}
+
+fn int(args: &[Value], i: usize) -> Result<i64, FuncError> {
+    match args.get(i) {
+        Some(Value::Number(n)) if n.as_f64().is_none() => {
+            n.as_i64().ok_or(FuncError::UnableToConvertFromValue)
+        }
+        _ => Err(FuncError::UnableToConvertFromValue),
+    }
+}
+
+fn civil(args: &[Value]) -> Result<DateTime, FuncError> {
+    let t = recv(args, 0)?;
+    Ok(t.tz.to_datetime(t.ts))
+}
+
+fn time(t: Time) -> Result<Value, FuncError> {
+    Ok(Value::Time(t))
+}
+
+fn add_date(args: &[Value]) -> Result<Value, FuncError> {
+    let t = recv(args, 0)?;
+    let dt = t.tz.to_datetime(t.ts);
+    let months =
+        i64::from(dt.year()) * 12 + i64::from(dt.month()) - 1 + int(args, 1)? * 12 + int(args, 2)?;
+    let fail = |e: jiff::Error| FuncError::Generic(e.to_string());
+    let first = DateTime::new(
+        months.div_euclid(12) as i16,
+        (months.rem_euclid(12) + 1) as i8,
+        1,
+        0,
+        0,
+        0,
+        0,
+    )
+    .map_err(fail)?;
+    let days = i64::from(dt.day()) - 1 + int(args, 3)?;
+    let civil = first
+        .checked_add(jiff::Span::new().days(days))
+        .map_err(fail)?
+        .with()
+        .hour(dt.hour())
+        .minute(dt.minute())
+        .second(dt.second())
+        .subsec_nanosecond(dt.subsec_nanosecond())
+        .build()
+        .map_err(fail)?;
+    let ts =
+        t.tz.to_ambiguous_timestamp(civil)
+            .compatible()
+            .map_err(fail)?;
+    time(Time { ts, ..t.clone() })
+}
+
+macro_rules! methods {
+    ($($name:literal, $arity:literal => $f:expr,)*) => {
+        /// The `time.Time` method a template calls as `.Name`; it receives the time first, then the arguments.
+        pub fn method(name: &str) -> Option<&'static Value> {
+            match name {
+                $($name => {
+                    static M: Value = Value::Function(Function {
+                        f: |a| match a.len() - 1 {
+                            $arity => {
+                                let f: crate::Func = $f;
+                                f(a)
+                            }
+                            got => Err(FuncError::Generic(format!(
+                                "wrong number of args for {}: want {} got {got}",
+                                $name, $arity
+                            ))),
+                        },
+                    });
+                    Some(&M)
+                })*
+                _ => None,
+            }
+        }
+    };
+}
+
+methods! {
+    "Format", 1 => |a| match a.get(1) {
+        Some(Value::String(layout)) => Ok(Value::String(recv(a, 0)?.format(layout))),
+        _ => Err(FuncError::UnableToConvertFromValue),
+    },
+    "String", 0 => |a| Ok(Value::String(recv(a, 0)?.to_string())),
+    "Unix", 0 => |a| Ok(Value::from(recv(a, 0)?.unix())),
+    "UnixMilli", 0 => |a| Ok(Value::from((recv(a, 0)?.unix_nano() / 1_000_000) as i64)),
+    "UnixNano", 0 => |a| Ok(Value::from(recv(a, 0)?.unix_nano() as i64)),
+    "Year", 0 => |a| Ok(Value::from(i64::from(civil(a)?.year()))),
+    "Month", 0 => |a| Ok(Value::from(MONTHS[civil(a)?.month() as usize - 1])),
+    "Day", 0 => |a| Ok(Value::from(i64::from(civil(a)?.day()))),
+    "Hour", 0 => |a| Ok(Value::from(i64::from(civil(a)?.hour()))),
+    "Minute", 0 => |a| Ok(Value::from(i64::from(civil(a)?.minute()))),
+    "Second", 0 => |a| Ok(Value::from(i64::from(civil(a)?.second()))),
+    "Nanosecond", 0 => |a| Ok(Value::from(i64::from(civil(a)?.subsec_nanosecond()))),
+    "YearDay", 0 => |a| Ok(Value::from(i64::from(civil(a)?.day_of_year()))),
+    "Weekday", 0 => |a| Ok(Value::from(DAYS[civil(a)?.weekday().to_sunday_zero_offset() as usize])),
+    "UTC", 0 => |a| time(recv(a, 0)?.in_zone("UTC").unwrap()),
+    "Local", 0 => |a| time(recv(a, 0)?.in_zone("Local").unwrap()),
+    "Add", 1 => |a| time(recv(a, 0)?.add(int(a, 1)?)),
+    "AddDate", 3 => add_date,
+    "Before", 1 => |a| Ok(Value::Bool(recv(a, 0)?.ts < recv(a, 1)?.ts)),
+    "After", 1 => |a| Ok(Value::Bool(recv(a, 0)?.ts > recv(a, 1)?.ts)),
+    "Equal", 1 => |a| Ok(Value::Bool(recv(a, 0)?.ts == recv(a, 1)?.ts)),
+    "Compare", 1 => |a| Ok(Value::from(recv(a, 0)?.ts.cmp(&recv(a, 1)?.ts) as i64)),
+    "IsZero", 0 => |a| Ok(Value::Bool(recv(a, 0)?.ts == Time::zero().ts)),
 }
 
 fn skip<'a>(mut v: &'a str, mut prefix: &str) -> Option<&'a str> {

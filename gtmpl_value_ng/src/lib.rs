@@ -50,7 +50,7 @@ mod value;
 pub use crate::compat::FromLegacyValueError;
 pub use crate::from::*;
 pub use crate::go_fmt::{format_float, write_float, FloatFormat};
-pub use crate::time::{Time, DEFAULT_LAYOUT, RFC3339_NANO};
+pub use crate::time::{method as time_method, Time, DEFAULT_LAYOUT, RFC3339_NANO};
 pub use crate::value::*;
 
 #[cfg(test)]
