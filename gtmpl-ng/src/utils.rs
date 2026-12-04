@@ -6,14 +6,12 @@ pub fn unquote_char(s: &str, quote: char) -> Option<char> {
         return None;
     }
     let raw = &s[1..s.len() - 1];
-    match unqote(raw) {
-        Some((c, l)) => {
-            if l == raw.len() {
-                c.chars().next()
-            } else {
-                None
-            }
-        }
+    match unqote(raw)? {
+        (c, l) if l == raw.len() => match String::from_utf8(c) {
+            Ok(c) if c.chars().count() == 1 => c.chars().next(),
+            Err(e) if e.as_bytes().len() == 1 => Some(char::from(e.as_bytes()[0])),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -26,93 +24,54 @@ pub fn unquote_str(s: &str) -> Option<String> {
     if !s.ends_with(quote) {
         return None;
     }
-    let mut r = String::new();
     let raw = &s[1..s.len() - 1];
+    if quote == "`" {
+        return Some(raw.replace('\r', ""));
+    }
+    let mut r = Vec::new();
     let mut i = 0;
     while i < raw.len() {
-        match unqote(&raw[i..]) {
-            Some((c, len)) => {
-                r += &c;
-                i += len;
-            }
-            None => return None,
+        let (bytes, len) = unqote(&raw[i..])?;
+        r.extend(bytes);
+        i += len;
+    }
+    String::from_utf8(r).ok()
+}
+
+// One character or escape, as bytes because a `\x` or octal escape is a single byte of a UTF-8 sequence.
+fn unqote(raw: &str) -> Option<(Vec<u8>, usize)> {
+    let Some(rest) = raw.strip_prefix('\\') else {
+        let c = raw.chars().next()?;
+        return Some((c.to_string().into_bytes(), c.len_utf8()));
+    };
+    let hex = |n: usize| {
+        let digits = rest
+            .get(1..=n)
+            .filter(|d| d.bytes().all(|b| b.is_ascii_hexdigit()))?;
+        u32::from_str_radix(digits, 16).ok()
+    };
+    let simple = |b: u8| Some((vec![b], 2));
+    match rest.as_bytes().first()? {
+        b'x' => Some((vec![hex(2)? as u8], 4)),
+        b'u' => char::from_u32(hex(4)?).map(|c| (c.to_string().into_bytes(), 6)),
+        b'U' => char::from_u32(hex(8)?).map(|c| (c.to_string().into_bytes(), 10)),
+        b'0'..=b'7' => {
+            let digits = rest
+                .get(..3)
+                .filter(|d| d.bytes().all(|b| (b'0'..=b'7').contains(&b)))?;
+            let n = u32::from_str_radix(digits, 8).ok().filter(|n| *n <= 255)?;
+            Some((vec![n as u8], 4))
         }
+        b'a' => simple(7),
+        b'b' => simple(8),
+        b'f' => simple(12),
+        b'n' => simple(b'\n'),
+        b'r' => simple(b'\r'),
+        b't' => simple(b'\t'),
+        b'v' => simple(11),
+        c @ (b'\\' | b'\'' | b'"') => simple(*c),
+        _ => None,
     }
-    Some(r)
-}
-
-fn unqote(raw: &str) -> Option<(String, usize)> {
-    if raw.starts_with('\\') {
-        // All recognised escape sequences have an ASCII character after the
-        // backslash, so byte index 2 must exist and be a char boundary.
-        // Without these guards `&raw[..2]` would panic on inputs like
-        // `\…` (backslash followed by a multibyte char) or a trailing `\`.
-        if raw.len() < 2 || !raw.is_char_boundary(2) {
-            return None;
-        }
-        match &raw[..2] {
-            r"\x" => extract_bytes_x(raw),
-            r"\U" => extract_bytes_u32(raw),
-            r"\u" => extract_bytes_u16(raw),
-            r"\b" => Some(('\u{0008}'.to_string(), 2)),
-            r"\f" => Some(('\u{000C}'.to_string(), 2)),
-            r"\n" => Some(('\n'.to_string(), 2)),
-            r"\r" => Some(('\r'.to_string(), 2)),
-            r"\t" => Some(('\t'.to_string(), 2)),
-            r"\'" => Some(('\''.to_string(), 2)),
-            r#"\""# => Some(('\"'.to_string(), 2)),
-            r#"\\"# => Some(('\\'.to_string(), 2)),
-            _ => None,
-        }
-    } else {
-        get_char(raw)
-    }
-}
-
-fn get_char(s: &str) -> Option<(String, usize)> {
-    s.char_indices()
-        .next()
-        .map(|(i, c)| (c.to_string(), i + c.len_utf8()))
-}
-
-fn extract_bytes_u32(s: &str) -> Option<(String, usize)> {
-    if s.len() != 10 {
-        return None;
-    }
-    u32::from_str_radix(&s[2..10], 16)
-        .ok()
-        .and_then(char::from_u32)
-        .map(|c| (c.to_string(), 10))
-}
-
-fn extract_bytes_u16(s: &str) -> Option<(String, usize)> {
-    let mut bytes = vec![];
-    let mut i = 0;
-    while s.len() > i && s.starts_with(r"\u") && s[i..].len() >= 6 {
-        match u16::from_str_radix(&s[(i + 2)..(i + 6)], 16) {
-            Ok(x) => bytes.push(x),
-            _ => {
-                return None;
-            }
-        };
-        i += 6;
-    }
-    String::from_utf16(&bytes).ok().map(|s| (s, i))
-}
-
-fn extract_bytes_x(s: &str) -> Option<(String, usize)> {
-    let mut bytes = vec![];
-    let mut i = 0;
-    while s.len() > i && s.starts_with(r"\x") && s[i..].len() >= 4 {
-        match u8::from_str_radix(&s[(i + 2)..(i + 4)], 16) {
-            Ok(x) => bytes.push(x),
-            _ => {
-                return None;
-            }
-        };
-        i += 4;
-    }
-    String::from_utf8(bytes).ok().map(|s| (s, i))
 }
 
 /// Whether `val` is *absent*: a lookup that found nothing, which Go represents as an
@@ -161,7 +120,7 @@ mod tests {
         assert_eq!(c, None);
         let s = r"'\xf0\x9f\x92\xa9'";
         let c = unquote_char(s, '\'');
-        assert_eq!(c, Some('💩'));
+        assert_eq!(c, None);
         let s = r"'\xf0\x9f\x92\xa'";
         let c = unquote_char(s, '\'');
         assert_eq!(c, None);
@@ -173,7 +132,7 @@ mod tests {
         assert_eq!(c, Some('☺'));
         let s = r"'\uD83D\uDCA9'";
         let c = unquote_char(s, '\'');
-        assert_eq!(c, Some('💩'));
+        assert_eq!(c, None);
         let s = r"'\uD83\uDCA9'";
         let c = unquote_char(s, '\'');
         assert_eq!(c, None);
@@ -199,6 +158,10 @@ mod tests {
         let s = r#""Fran & Freddie's Diner\t\u263a""#;
         let u = unquote_str(s);
         assert_eq!(u, Some("Fran & Freddie's Diner\t☺".to_owned()));
+        let s = r#""a\x0ab\101\xe2\x86\x92\U0001F4A9\v""#;
+        assert_eq!(unquote_str(s), Some("a\nbA→💩\u{b}".to_owned()));
+        assert_eq!(unquote_str(r#""\xff""#), None);
+        assert_eq!(unquote_str(r"`a\n`"), Some(r"a\n".to_owned()));
     }
 
     #[test]
