@@ -7,6 +7,25 @@ use gtmpl_ng::{Context, Template};
 const FIXTURE: &str = include_str!("helm_conformance.txt");
 const VALUES: &str = include_str!("helm_conformance/values.json");
 
+// Rust's `{:?}` writes `\u{a0}` where Go's `%q` writes `\u00a0`.
+fn go_quote(s: &str) -> String {
+    let rust = format!("{s:?}");
+    let mut out = String::new();
+    let mut rest = rust.as_str();
+    while let Some(i) = rest.find("\\u{") {
+        let end = i + rest[i..].find('}').unwrap();
+        let hex = &rest[i + 3..end];
+        out.push_str(&rest[..i]);
+        out.push_str(&if hex.len() <= 4 {
+            format!("\\u{hex:0>4}")
+        } else {
+            format!("\\U{hex:0>8}")
+        });
+        rest = &rest[end + 1..];
+    }
+    out + rest
+}
+
 #[test]
 fn helm_rendering_matches_go() {
     std::env::set_var("TZ", "Asia/Kolkata");
@@ -31,7 +50,7 @@ fn helm_rendering_matches_go() {
             .and_then(|()| tmpl.render(&context).map_err(|e| e.to_string()))
             .map(|out| out.replace("<no value>", ""));
         match (rendered, outcome) {
-            (Ok(out), "OK") if format!("{out:?}") == expected => {}
+            (Ok(out), "OK") if go_quote(&out) == expected => {}
             (Err(_), "ERR") => {}
             (got, _) => failures.push(format!(
                 "{source}\n  expected {outcome} {expected}\n  actual   {got:?}"

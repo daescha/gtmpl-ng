@@ -50,6 +50,14 @@ pub fn gtmpl_value_to_serde_json_value(value: &Value) -> anyhow::Result<serde_js
             NumberKind::Unsigned(u) => u.into(),
             NumberKind::Signed(i) => i.into(),
             // JSON has no infinity or NaN, so there is nothing to write.
+            NumberKind::Float(f) if f.fract() == 0.0 && f.abs() < 1e21 => {
+                let digits = format!("{f}");
+                match (digits.parse::<i64>(), digits.parse::<u64>()) {
+                    (Ok(i), _) => i.into(),
+                    (_, Ok(u)) => u.into(),
+                    _ => serde_json::Number::from_f64(f).unwrap(),
+                }
+            }
             NumberKind::Float(f) => serde_json::Number::from_f64(f)
                 .ok_or_else(|| anyhow::anyhow!("Cannot convert {} to JSON", f))?,
         }),

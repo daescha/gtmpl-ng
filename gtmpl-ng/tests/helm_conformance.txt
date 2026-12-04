@@ -3,10 +3,8 @@
 # One template per line, a tab, then OK and Go's output as a quoted string, or ERR and Go's error.
 # Rendered by Go text/template with Sprig v3.3.0 and Helm's include, tpl, required and YAML/JSON functions,
 # over the data in helm_conformance/values.json. Regenerate the Go side with:
-#
 #     cd helm_conformance && awk -F'\t' '!/^#/ && NF>0 {print $1}' ../helm_conformance.txt |
 #         TZ=Asia/Kolkata go run . > /tmp/helm-side.txt
-#
 # An ERR case passes when this engine also fails; the wording differs.
 {{ .Values.name | upper }}	OK	"WEB"
 {{ .Values.labels | toYaml }}	OK	"app: web\ntier: front"
@@ -262,3 +260,34 @@ a:{{ toYaml (list "x" "z") | nindent 2 }}	OK	"a:\n  - x\n  - z"
 {{ toString (toDate "2006-01-02" "2024-03-05") }}	OK	"2024-03-05 00:00:00 +0530 IST"
 {{ toDate "2006-01-02 15:04 MST" "2024-03-05 10:20 CET" }}	OK	"2024-03-05 10:20:00 +0000 CET"
 {{ eq (toDate "2006-01-02" "2024-03-05") (toDate "2006-01-02" "2024-03-05") }}	OK	"true"
+{{ toYaml (list "y" "Y" "yes" "No" "on" "OFF" "true" "n" "~" "null" "Null" "" " a" "a " "1" "1.5" "0x1F" "0o17" "017" "1_000" "1e3" ".inf" "-.Inf" ".NaN" "1:20" "190:20:30" "2024-03-05" "2024-03-05T10:20:30Z" "2001-12-14 21:59:43.10 -5" "a: b" "a #b" "#x" "- x" "-x" "@x" "`x" "!x" "&x" "*x" "%x" "{x" "[x" "x]" "x," ":x" "x:" "?x" "? x" "|x" ">x" "'x" "\"x" "a'b" "tab\tx" "=" "<<" "+1" "-1" "+.5" "._" "0b101" "08" "-0" "1.2.3" "true1" "é" " x") }}	OK	"- \"y\"\n- \"Y\"\n- \"yes\"\n- \"No\"\n- \"on\"\n- \"OFF\"\n- \"true\"\n- \"n\"\n- \"~\"\n- \"null\"\n- \"Null\"\n- \"\"\n- ' a'\n- 'a '\n- \"1\"\n- \"1.5\"\n- \"0x1F\"\n- \"0o17\"\n- \"017\"\n- \"1_000\"\n- \"1e3\"\n- \".inf\"\n- \"-.Inf\"\n- \".NaN\"\n- \"1:20\"\n- \"190:20:30\"\n- \"2024-03-05\"\n- \"2024-03-05T10:20:30Z\"\n- 2001-12-14 21:59:43.10 -5\n- 'a: b'\n- 'a #b'\n- '#x'\n- '- x'\n- -x\n- '@x'\n- '`x'\n- '!x'\n- '&x'\n- '*x'\n- '%x'\n- '{x'\n- '[x'\n- x]\n- x,\n- :x\n- 'x:'\n- ?x\n- '? x'\n- '|x'\n- '>x'\n- '''x'\n- '\"x'\n- a'b\n- \"tab\\tx\"\n- =\n- <<\n- \"+1\"\n- \"-1\"\n- \"+.5\"\n- ._\n- \"0b101\"\n- \"08\"\n- \"-0\"\n- 1.2.3\n- true1\n- é\n- \u00a0x"
+{{ toYaml (dict "y" 1 "yes" 2 "on" 3 "a b" 4 "1" 5 "" 6 "~" 7) }}	OK	"\"\": 6\n\"~\": 7\n\"1\": 5\na b: 4\n\"on\": 3\n\"y\": 1\n\"yes\": 2"
+{{ toYaml (dict "a" (list) "b" (dict) "c" (list (dict "x" 1 "y" (list 1 2)) (list 3 4)) "d" (dict "e" (dict "f" "g"))) }}	OK	"a: []\nb: {}\nc:\n- x: 1\n  \"y\":\n  - 1\n  - 2\n- - 3\n  - 4\nd:\n  e:\n    f: g"
+{{ toYaml "aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg hhhhhhhhhh iiiiiiiiii jjjjjjjjjj" }}	OK	"aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg hhhhhhhhhh\n  iiiiiiiiii jjjjjjjjjj"
+{{ toYaml (dict "key" "aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg hhhhhhhhhh") }}	OK	"key: aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg\n  hhhhhhhhhh"
+{{ toYaml "aaaaaaaaaa: bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg hhhhhhhhhh iiiiiiiiii" }}	OK	"'aaaaaaaaaa: bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg hhhhhhhhhh\n  iiiiiiiiii'"
+{{ toYaml "\"quoted\" and 'single' and \\ back" }}	OK	"'\"quoted\" and ''single'' and \\ back'"
+{{ toYaml "ctl\u0007x" }}	OK	"\"ctl\\ax\""
+{{ toYaml (list 1 1.5 -2 true nil 1e20 0.000001 100000000) }}	OK	"- 1\n- 1.5\n- -2\n- true\n- null\n- 1e+20\n- 1e-06\n- 100000000"
+{{ toYaml (toDate "2006-01-02" "2024-03-05") }}	OK	"\"2024-03-05T00:00:00+05:30\""
+{{ toYamlPretty (list "y" "on" "2024-03-05" "1:20") }}	OK	"- \"y\"\n- \"on\"\n- \"2024-03-05\"\n- \"1:20\""
+{{ toYaml "line1\x0aline2" }}	OK	"|-\n  line1\n  line2"
+{{ toYaml "line1\x0aline2\x0a" }}	OK	"|\n  line1\n  line2"
+{{ toYaml "line1\x0a\x0a" }}	OK	"|+\n  line1\n"
+{{ toYaml " lead\x0ax" }}	OK	"|2-\n   lead\n  x"
+{{ toYaml "trail \x0ax" }}	OK	"\"trail \\nx\""
+{{ toYaml (dict "k" "a\x0ab\x0a" "l" (list "x\x0ay")) }}	OK	"k: |\n  a\n  b\nl:\n- |-\n  x\n  y"
+{{ fromYaml "y: 1\x0ayes: 2\x0aon: 3" | toJson }}	OK	"{\"true\":3}"
+{{ fromYamlArray "- y\x0a- on\x0a- 1:20\x0a- 2024-03-05T10:20:30Z" | toJson }}	OK	"[true,true,\"1:20\",\"2024-03-05T10:20:30Z\"]"
+{{ fromYaml "a: 1.0\x0ab: 1e3\x0ac: 12345678901234567890\x0ad: -0\x0ae: 0.1" | toJson }}	OK	"{\"a\":1,\"b\":1000,\"c\":12345678901234567000,\"d\":0,\"e\":0.1}"
+{{ fromYaml "a: y\x0ab: yes\x0ac: on\x0ad: off\x0ae: n\x0af: No\x0ag: 1:20\x0ah: 0x1F\x0ai: 017\x0aj: 0o17\x0ak: 1_000\x0al: 2024-03-05\x0am: ~\x0an: .inf\x0ao: 0b101\x0ap: +1\x0aq: True\x0ar: TRUE\x0as: tRUE" | toJson }}	OK	"{\"Error\":\"error converting YAML to JSON: json: unsupported value: +Inf\"}"
+{{ toYamlPretty "aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg hhhhhhhhhh iiiiiiiiii jjjjjjjjjj" }}	OK	"aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff gggggggggg hhhhhhhhhh iiiiiiiiii jjjjjjjjjj"
+{{ toYamlPretty (list 1.0 2.5 1e20 "a: b" "x\x0ay" (dict) (list) nil true) }}	OK	"- 1\n- 2.5\n- 1e+20\n- 'a: b'\n- |-\n  x\n  y\n- {}\n- []\n- null\n- true"
+{{ toYamlPretty (dict "a" (list 1 (dict "b" (list 2))) "y" "n") }}	OK	"a:\n  - 1\n  - b:\n      - 2\n\"y\": \"n\""
+{{ toYaml (list 2.0 1e21 123456789.0 1.5e-7) }}	OK	"- 2\n- 1e+21\n- 123456789\n- 1.5e-07"
+{{ toYaml (dict "item10" 1 "item9" 2 "x01" 3 "x1" 4 "B" 5 "a" 6) }}	OK	"B: 5\na: 6\nitem9: 2\nitem10: 1\nx1: 4\nx01: 3"
+{{ fromYaml "a: y\x0ab: yes\x0ac: on\x0ad: off\x0ae: n\x0af: No\x0ag: 1:20\x0ah: 0x1F\x0ai: 017\x0aj: 0o17\x0ak: 1_000\x0al: 2024-03-05\x0am: ~\x0ao: 0b101\x0ap: +1\x0aq: True\x0ar: TRUE\x0as: tRUE\x0at: '1'\x0au: !!str 2" | toJson }}	OK	"{\"a\":true,\"b\":true,\"c\":true,\"d\":false,\"e\":false,\"f\":false,\"g\":\"1:20\",\"h\":31,\"i\":15,\"j\":15,\"k\":1000,\"l\":\"2024-03-05\",\"m\":null,\"o\":5,\"p\":1,\"q\":true,\"r\":true,\"s\":\"tRUE\",\"t\":\"1\",\"u\":\"2\"}"
+{{ fromYaml "a: .inf" | toJson }}	OK	"{\"Error\":\"error converting YAML to JSON: json: unsupported value: +Inf\"}"
+{{ fromYaml "base: &b\x0a  a: 1\x0a  b: 2\x0ac:\x0a  <<: *b\x0a  b: 3" | toJson }}	OK	"{\"base\":{\"a\":1,\"b\":2},\"c\":{\"a\":1,\"b\":3}}"
+{{ (fromYaml "a: 1").a | typeOf }}	OK	"float64"
+{{ printf "%q" "a\x0ab\101\u263a\U0001F4A9" }}	OK	"\"a\\nbA☺💩\""

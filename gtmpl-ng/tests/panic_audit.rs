@@ -224,7 +224,7 @@ fn add_integer_from_json_produces_integer() {
 
 #[test]
 fn add_integer_from_yaml_produces_integer() {
-    let out = render(r#"{{ $d := fromYaml "n: 5" }}{{ add $d.n 3 }}"#, Value::Nil).unwrap();
+    let out = render(r#"{{ $d := fromYaml "k: 5" }}{{ add $d.k 3 }}"#, Value::Nil).unwrap();
     assert_eq!(out, "8");
 }
 

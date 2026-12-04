@@ -22,6 +22,7 @@ pub mod string;
 pub mod toml;
 pub mod types;
 pub mod utils;
+pub mod yaml;
 
 use gtmpl_value_ng::FuncError;
 

@@ -43,6 +43,13 @@ All three crates in this repository share one version and are released together.
 
 ### Fixed
 
+- **`toYaml`, `toYamlPretty`, `fromYaml` and `fromYamlArray` follow yaml.v2's YAML 1.1 rules**, as Helm does.
+  Strings such as `y`, `on`, `017`, `1:20` and `2024-03-05` are double-quoted, and long lines wrap at 80 columns in
+  `toYaml`. Keys sort in yaml.v2's order, so `item9` precedes `item10`. `fromYaml` reads `yes` and `on` as `true`,
+  numbers as `float64`, non-string keys as strings, and anchors with `<<` merges.
+- `toJson` writes a whole float as an integer, as Go's encoder does: `toJson 2.0` is `2`.
+- String literals accept Go's `\x`, `\U`, octal, `\a` and `\v` escapes anywhere in the string.
+
 - `toYaml` writes map keys in sorted order, as Go does.
 - **`toYaml` drops the trailing newline**, as Helm's does, so `toYaml . | nindent 2`
   no longer leaves an empty indented line.

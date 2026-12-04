@@ -1,10 +1,7 @@
 use crate::{FuncError, Value};
 use std::collections::HashMap;
 
-use super::conversion::{
-    gtmpl_value_to_serde_json_value, gtmpl_value_to_serde_yaml_value,
-    serde_json_value_to_gtmpl_value, serde_yaml_value_to_gtmpl_value,
-};
+use super::conversion::{gtmpl_value_to_serde_json_value, serde_json_value_to_gtmpl_value};
 
 pub fn dict(args: &[Value]) -> Result<Value, FuncError> {
     let mut dict = HashMap::new();
@@ -30,9 +27,7 @@ fn decoded(args: &[Value], yaml: bool) -> Result<Result<Value, String>, FuncErro
         })?
         .to_string();
     Ok(if yaml {
-        serde_yaml_neo::from_str(&text)
-            .map(serde_yaml_value_to_gtmpl_value)
-            .map_err(|e| e.to_string())
+        super::yaml::decode(&text)
     } else {
         serde_json::from_str(&text)
             .map(serde_json_value_to_gtmpl_value)
@@ -82,16 +77,8 @@ fn yaml(args: &[Value], indent: usize) -> Result<Value, FuncError> {
         "This function requires exactly 1 argument.".to_string(),
         1,
     ))?;
-    let value = gtmpl_value_to_serde_yaml_value(value)
-        .map_err(|e| FuncError::Generic(format!("Error converting to yaml: {}", e)))?;
-    let yaml = if indent == 0 {
-        serde_yaml_neo::to_string(&value)
-    } else {
-        serde_yaml_neo::to_string_with_indent(&value, indent)
-    }
-    .map_err(|e| FuncError::Generic(e.to_string()))?;
     Ok(Value::String(
-        yaml.strip_suffix('\n').unwrap_or(&yaml).to_owned(),
+        super::yaml::encode(value, indent != 0).unwrap_or_default(),
     ))
 }
 
@@ -255,7 +242,15 @@ mod tests {
         let map: HashMap<String, Value> = ('a'..='p')
             .map(|c| (c.to_string(), Value::from(1u64)))
             .collect();
-        let expected: Vec<String> = ('a'..='p').map(|c| format!("{c}: 1")).collect();
+        let expected: Vec<String> = ('a'..='p')
+            .map(|c| {
+                if c == 'n' {
+                    "\"n\": 1".to_owned()
+                } else {
+                    format!("{c}: 1")
+                }
+            })
+            .collect();
         assert_eq!(
             to_yaml(&[Value::Map(map)]).unwrap().to_string(),
             expected.join("\n")
