@@ -19,10 +19,10 @@ Add the following dependency to your Cargo manifest…
 
 ```toml
 [dependencies]
-gtmpl-ng = "1"
+gtmpl-ng = "2"
 # Only for `#[derive(Gtmpl)]`, which generates the conversion for a struct.
-gtmpl_derive_ng = "1"
-gtmpl_value_ng = "1"
+gtmpl_derive_ng = "2"
+gtmpl_value_ng = "2"
 ```
 
 `gtmpl_value_ng`'s whole surface is re-exported here -- `Value`, `Number`,
